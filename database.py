@@ -22,7 +22,11 @@ def make_db():
     conn.commit()
     conn.close()
 
-def insert_a_question(question, option_a, option_b, option_c, option_d, answer, explanation, chapter, test_no = None, question_no_in_test = None):
+# ===========================================================================================
+# Question CRUD operations
+# ===========================================================================================
+
+def insert_a_question(question: str, option_a: str, option_b: str, option_c: str, option_d: str, answer: str, explanation: str, chapter: int, test_no: int | None = None, question_no_in_test: int | None = None):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
     cur.execute("""INSERT INTO questions
@@ -32,7 +36,7 @@ def insert_a_question(question, option_a, option_b, option_c, option_d, answer, 
     conn.commit()
     conn.close()
 
-def insert_questions(rows):
+def insert_questions(rows: list[tuple]):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
     cur.executemany("""INSERT INTO questions
@@ -42,14 +46,84 @@ def insert_questions(rows):
     conn.commit()
     conn.close()
 
-def insert_test_details(Test_no, question_no_in_test, id):
+def update_a_question(id: int, question: str, option_a: str, option_b: str, option_c: str, option_d: str, answer: str, explanation: str, chapter: int, test_no: int | None = None, question_no_in_test: int | None = None):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.execute("""UPDATE questions SET
+    Question = ?,
+    Option_A = ?,
+    Option_B = ?,
+    Option_C = ?,
+    Option_D = ?,
+    Answer = ?,
+    Explanation = ?,
+    Chapter = ?,
+    Test_no = ?,
+    Question_no_in_test = ?
+    WHERE id = ?
+    """, (question, option_a, option_b, option_c, option_d, answer, explanation, chapter, test_no, question_no_in_test, id))
+    conn.commit()
+    conn.close()
+
+def update_questions(rows: list[tuple]):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.executemany("""UPDATE questions SET
+    Question = ?,
+    Option_A = ?,
+    Option_B = ?,
+    Option_C = ?,
+    Option_D = ?,
+    Answer = ?,
+    Explanation = ?,
+    Chapter = ?,
+    Test_no = ?,
+    Question_no_in_test = ?
+    WHERE id = ?
+    """, rows)
+    conn.commit()
+    conn.close()
+
+def delete_a_question(id: int):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.execute("""DELETE FROM questions WHERE id = ?""", (id,))
+    conn.commit()
+    conn.close()
+
+def delete_questions(ids: list[int]):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.executemany("""DELETE FROM questions WHERE id = ?""", [(id,) for id in ids])
+    conn.commit()
+    conn.close()
+
+def delete_a_question_from_test(test_no: int, question_no_in_test: int):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.execute("""DELETE FROM questions WHERE Test_no = ? AND Question_no_in_test = ?""", (test_no, question_no_in_test))
+    conn.commit()
+    conn.close()
+
+def delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.executemany("""DELETE FROM questions WHERE Test_no = ? AND Question_no_in_test = ?""", [(test_no, q) for q in question_no_in_test])
+    conn.commit()
+    conn.close()
+
+def insert_test_details(Test_no: int, question_no_in_test: int, id: int):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
     cur.execute("""UPDATE questions SET Test_no = ?, Question_no_in_test = ? WHERE id = ?""", (Test_no, question_no_in_test, id))
     conn.commit()
     conn.close()
 
-def get_test(Test_no):
+# ===========================================================================================
+# Test operations
+# ===========================================================================================
+
+def get_test(Test_no: int):
     conn = db.connect("NISM_Moke.db")
     conn.row_factory = db.Row
     cur = conn.cursor()
@@ -58,7 +132,7 @@ def get_test(Test_no):
     conn.close()
     return [dict(row) for row in rows]
 
-def get_ans_list(Test_no):
+def get_ans_list(Test_no: int):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
     cur.execute("""SELECT Answer FROM questions WHERE Test_no = ?""", (Test_no,))
