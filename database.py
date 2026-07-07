@@ -127,7 +127,7 @@ def get_test(Test_no: int):
     conn = db.connect("NISM_Moke.db")
     conn.row_factory = db.Row
     cur = conn.cursor()
-    cur.execute("""SELECT * FROM questions WHERE Test_no = ?""", (Test_no,))
+    cur.execute("""SELECT * FROM questions WHERE Test_no = ? ORDER BY Question_no_in_test""", (Test_no,))
     rows = cur.fetchall()
     conn.close()
     return [dict(row) for row in rows]
@@ -135,7 +135,7 @@ def get_test(Test_no: int):
 def get_ans_list(Test_no: int):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
-    cur.execute("""SELECT Answer FROM questions WHERE Test_no = ?""", (Test_no,))
+    cur.execute("""SELECT Answer FROM questions WHERE Test_no = ? ORDER BY Question_no_in_test""", (Test_no,))
     rows = cur.fetchall()
     conn.close()
     return [row[0] for row in rows]

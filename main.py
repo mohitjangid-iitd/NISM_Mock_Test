@@ -1,12 +1,26 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from database import (
-    get_test, get_ans_list, insert_a_question, make_db, insert_test_details,
-    update_a_question, update_questions, delete_a_question, delete_questions,
-    delete_a_question_from_test, delete_questions_from_test
+    make_db, insert_a_question, insert_questions, 
+    update_a_question, update_questions, delete_a_question, 
+    delete_questions, delete_a_question_from_test, delete_questions_from_test,
+    insert_test_details,
+    get_test, get_ans_list
 )
 
 app = FastAPI()
+
+# ===========================================================================================
+# Home
+# ===========================================================================================
+
+@app.get("/")
+def read_root():
+    return {"message": "Hello World"}
+
+# ===========================================================================================
+# Questions Model and Routes
+# ===========================================================================================
 
 class Question(BaseModel):
     id : int | None = Field(default = None)
@@ -93,16 +107,21 @@ def api_add_test_details(test_no: int, question_no_in_test: int, id: int):
         return {"message": "Slot Already Filled"}
 
 
+# ===========================================================================================
+# Test-details operations
+# ===========================================================================================
 
-
-@app.get("/")
-def read_root():
-    return {"message": "Hello World"}
-
-@app.get("/get_test")
-def api_get_test(test_no: int):
-    return get_test(test_no)
-
-@app.get("/check_test")
-def api_check_test(test: Test):
-    return {"message": "Hello World"}
+@app.post("/test_score")
+def api_test_score(test_no: int, answers: list[str]):
+    correct_ans = get_ans_list(test_no)
+    if not correct_ans:
+        return {"message": "Test ID Invalid"}
+    total = 0
+    for i in range(len(correct_ans)):
+        if not answers[i]:
+            pass
+        elif answers[i] == correct_ans[i]:
+            total += 1
+        else:
+            total -= 0.25
+    return {"total": total}
