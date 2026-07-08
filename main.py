@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from database import (
-    make_db, insert_a_question, insert_questions, 
+    make_db, get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
     update_a_question, update_questions, delete_a_question, 
     delete_questions, delete_a_question_from_test, delete_questions_from_test,
     insert_test_details,
@@ -76,27 +76,41 @@ def api_update_questions(questions: list[Question]):
 
 @app.delete("/delete_question")
 def api_delete_question(id: int):
+    if not get_a_question(id):
+        return {"message": "Question not found"}
     delete_a_question(id)
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions")
 def api_delete_questions(ids: list[int]):
-    delete_questions(ids)
-    return {"message": "Questions deleted successfully"}
+    questions = [id for id in ids if get_a_question(id) is not None]
+    if not questions:
+        return {"message": "No Questions Found"}
+    delete_questions(questions)
+    return {"message": f"{len(questions)} Questions deleted successfully"}
 
 @app.delete("/delete_a_question_from_test")
 def api_delete_a_question_from_test(test_no: int, question_no_in_test: int):
+    if not get_test(test_no):
+        return {"message": "Test not found"}
+    if not get_a_question_from_test(test_no, question_no_in_test):
+        return {"message": "Question not found"}
     delete_a_question_from_test(test_no, question_no_in_test)
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions_from_test")
 def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
-    delete_questions_from_test(test_no, question_no_in_test)
-    return {"message": "Questions deleted successfully"}
+    if not get_test(test_no):
+        return {"message": "Test not found"}
+    questions = [q for q in question_no_in_test if get_a_question_from_test(test_no, q) is not None]
+    if not questions:
+        return {"message": "No Questions Found"}
+    delete_questions_from_test(test_no, questions)
+    return {"message": f"{len(questions)} Questions deleted successfully"}
 
-@app.post("/add_test")
-def api_add_test(test: Test):
-    return {"message": "Test added successfully"}
+# @app.post("/add_test")
+# def api_add_test(test: Test):
+#     return {"message": "Test added successfully"}
 
 @app.post("/add_test_details")
 def api_add_test_details(test_no: int, question_no_in_test: int, id: int):

@@ -26,6 +26,24 @@ def make_db():
 # Question CRUD operations
 # ===========================================================================================
 
+def get_a_question(id: int):
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    cur = conn.cursor()
+    cur.execute("""SELECT * FROM questions WHERE id = ?""", (id,))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def get_a_question_from_test(test_no: int, question_no_in_test: int):
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    cur = conn.cursor()
+    cur.execute("""SELECT * FROM questions WHERE Test_no = ? AND Question_no_in_test = ?""", (test_no, question_no_in_test))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
 def insert_a_question(question: str, option_a: str, option_b: str, option_c: str, option_d: str, answer: str, explanation: str, chapter: int, test_no: int | None = None, question_no_in_test: int | None = None):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
@@ -130,7 +148,7 @@ def get_test(Test_no: int):
     cur.execute("""SELECT * FROM questions WHERE Test_no = ? ORDER BY Question_no_in_test""", (Test_no,))
     rows = cur.fetchall()
     conn.close()
-    return [dict(row) for row in rows]
+    return [dict(row) for row in rows] if rows else None
 
 def get_ans_list(Test_no: int):
     conn = db.connect("NISM_Moke.db")
@@ -138,4 +156,4 @@ def get_ans_list(Test_no: int):
     cur.execute("""SELECT Answer FROM questions WHERE Test_no = ? ORDER BY Question_no_in_test""", (Test_no,))
     rows = cur.fetchall()
     conn.close()
-    return [row[0] for row in rows]
+    return [row[0] for row in rows] if rows else None
