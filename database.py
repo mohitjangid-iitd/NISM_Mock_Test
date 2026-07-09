@@ -3,6 +3,7 @@ import sqlite3 as db
 def make_db():
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
+
     cur.execute(
         """CREATE TABLE IF NOT EXISTS questions(
         id INTEGER PRIMARY KEY, 
@@ -19,6 +20,35 @@ def make_db():
         UNIQUE(Test_no, Question_no_in_test)
         )"""
     )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS admin(
+            id INTEGER PRIMARY KEY, 
+            username TEXT UNIQUE,
+            name TEXT,
+            password_hash TEXT
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user(
+            id INTEGER PRIMARY KEY, 
+            google_id TEXT UNIQUE,
+            name TEXT,
+            email TEXT UNIQUE CHECK (email LIKE '%_@_%._%'),
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            is_paid BOOLEAN DEFAULT 0,
+            subscription_start_date DATE DEFAULT (date('now')),
+            subscription_end_date DATE,
+            test_attempted TEXT DEFAULT "[]",
+            test_scores TEXT DEFAULT "[]"
+        )
+        """
+    )
+
     conn.commit()
     conn.close()
 

@@ -7,8 +7,10 @@ from database import (
     insert_test_details,
     get_test, get_ans_list
 )
+from auth import router as auth_router
 
 app = FastAPI()
+app.include_router(auth_router, tags=["auth"])
 
 # ===========================================================================================
 # Home
