@@ -36,9 +36,10 @@ def make_db():
         """
         CREATE TABLE IF NOT EXISTS user(
             id INTEGER PRIMARY KEY, 
-            google_id TEXT UNIQUE,
+            google_id TEXT UNIQUE NOT NULL,
             name TEXT,
-            email TEXT UNIQUE CHECK (email LIKE '%_@_%._%'),
+            email TEXT UNIQUE CHECK (email LIKE '%_@_%._%') NOT NULL,
+            profile_picture_url TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             is_paid BOOLEAN DEFAULT 0,
             subscription_start_date DATE DEFAULT (date('now')),
@@ -187,3 +188,29 @@ def get_ans_list(Test_no: int):
     rows = cur.fetchall()
     conn.close()
     return [row[0] for row in rows] if rows else None
+
+# ===========================================================================================
+# User operations
+# ===========================================================================================
+
+def fetch_or_create_user(google_id: str, name: str | None = None, email: str | None = None, profile_picture_url: str | None = None):
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO user(google_id, name, email, profile_picture_url)
+        VALUES(?, ?, ?, ?)
+        ON CONFLICT(google_id) DO UPDATE
+            SET name = excluded.name,
+                email = excluded.email,
+                profile_picture_url = excluded.profile_picture_url
+        """, (google_id, name, email, profile_picture_url))
+    conn.commit()
+    cur.execute(
+        """
+        SELECT * FROM user WHERE google_id = ?
+        """, (google_id,))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row)

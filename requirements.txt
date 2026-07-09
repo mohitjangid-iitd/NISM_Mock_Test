@@ -1,5 +1,6 @@
 fastapi
 uvicorn
 python-dotenv
-
+requests
+python-jose[cryptography]==3.3.0
 # SQLAlchemy
