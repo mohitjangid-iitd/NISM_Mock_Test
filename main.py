@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
 from pydantic import BaseModel, Field
 from database import (
@@ -180,5 +181,12 @@ def api_test_score(test_no: int, answers: list[str]):
 # Endpoints
 # ===========================================================================================
 
-# ("/dashboard")
-# ("/login")
+@app.get("/dashboard")
+def api_dashboard(logout: bool = False):
+    if logout:
+        return RedirectResponse(url="/auth/logout")
+    return {"message": "Dashboard"}
+
+@app.get("/login")
+def api_login():
+    return {"message": "Login"}
