@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from contextlib import asynccontextmanager
 from pydantic import BaseModel, Field
 from database import (
     make_db, get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
@@ -8,7 +9,16 @@ from database import (
 )
 from auth import router as auth_router
 
-app = FastAPI()
+# ===========================================================================================
+# Lifespan
+# ===========================================================================================
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    make_db()
+    yield
+
+app = FastAPI(lifespan = lifespan)
 app.include_router(auth_router, tags=["auth"])
 
 # ===========================================================================================

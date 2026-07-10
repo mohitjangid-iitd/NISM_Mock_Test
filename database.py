@@ -65,6 +65,7 @@ def make_db():
 
     conn.commit()
     conn.close()
+    print("\u2705 Database created successfully")
 
 # ===========================================================================================
 # Question CRUD operations
