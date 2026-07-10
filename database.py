@@ -49,6 +49,7 @@ def make_db():
         )
         """
     )
+
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS refresh_token(
@@ -101,47 +102,55 @@ def insert_questions(rows: list[tuple]):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
     cur.executemany("""INSERT INTO questions
-    (Question, Option_A, Option_B, Option_C, Option_D, Answer, Explanation, Chapter)
-    VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+    (Question, Option_A, Option_B, Option_C, Option_D, Answer, Explanation, Chapter, Test_no, Question_no_in_test)
+    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, rows)
     conn.commit()
     conn.close()
 
-def update_a_question(id: int, question: str, option_a: str, option_b: str, option_c: str, option_d: str, answer: str, explanation: str, chapter: int, test_no: int | None = None, question_no_in_test: int | None = None):
+def update_a_question(id: int, field: dict):
+    if not field:
+        raise ValueError("Field can't be empty")
+
+    columns = ", ".join([f"{key} = ?" for key in field.keys()])
+
+    query = f"""
+        UPDATE questions
+        SET {columns}
+        WHERE id = ?
+    """
+
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
-    cur.execute("""UPDATE questions SET
-    Question = ?,
-    Option_A = ?,
-    Option_B = ?,
-    Option_C = ?,
-    Option_D = ?,
-    Answer = ?,
-    Explanation = ?,
-    Chapter = ?,
-    Test_no = ?,
-    Question_no_in_test = ?
-    WHERE id = ?
-    """, (question, option_a, option_b, option_c, option_d, answer, explanation, chapter, test_no, question_no_in_test, id))
+    cur.execute(query, (*field.values(), id))
     conn.commit()
     conn.close()
 
-def update_questions(rows: list[tuple]):
+def update_questions(rows: list[dict]):
+    if not rows:
+        raise ValueError("rows can't be empty")
+    
+    if any("id" not in row for row in rows):
+        raise ValueError("Every row must contain an 'id' field")
+    
+    rows = [row.copy() for row in rows]
+    
+    ids = [r.pop("id") for r in rows]
+
+    columns = ", ".join([f"{key} = ?" for key in rows[0]])
+
+    query = f"""
+        UPDATE questions
+        SET {columns}
+        WHERE id = ?
+    """
+
+    values = [tuple(row.values()) + (id,)
+              for row, id in zip(rows, ids)]
+    
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
-    cur.executemany("""UPDATE questions SET
-    Question = ?,
-    Option_A = ?,
-    Option_B = ?,
-    Option_C = ?,
-    Option_D = ?,
-    Answer = ?,
-    Explanation = ?,
-    Chapter = ?,
-    Test_no = ?,
-    Question_no_in_test = ?
-    WHERE id = ?
-    """, rows)
+    cur.executemany(query, values)
     conn.commit()
     conn.close()
 
@@ -170,13 +179,6 @@ def delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
     conn = db.connect("NISM_Moke.db")
     cur = conn.cursor()
     cur.executemany("""DELETE FROM questions WHERE Test_no = ? AND Question_no_in_test = ?""", [(test_no, q) for q in question_no_in_test])
-    conn.commit()
-    conn.close()
-
-def insert_test_details(Test_no: int, question_no_in_test: int, id: int):
-    conn = db.connect("NISM_Moke.db")
-    cur = conn.cursor()
-    cur.execute("""UPDATE questions SET Test_no = ?, Question_no_in_test = ? WHERE id = ?""", (Test_no, question_no_in_test, id))
     conn.commit()
     conn.close()
 

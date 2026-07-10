@@ -4,7 +4,6 @@ from database import (
     make_db, get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
     update_a_question, update_questions, delete_a_question, 
     delete_questions, delete_a_question_from_test, delete_questions_from_test,
-    insert_test_details,
     get_test, get_ans_list
 )
 from auth import router as auth_router
@@ -21,26 +20,61 @@ def read_root():
     return {"message": "Hello World"}
 
 # ===========================================================================================
-# Questions Model and Routes
+# Pydentic Model
 # ===========================================================================================
 
 class Question(BaseModel):
-    id : int | None = Field(default = None)
+    id : int | None = None
     question : str
     option_a : str
     option_b : str
     option_c : str
     option_d : str
     answer : str
-    explanation : str | None = Field(default = None)
-    chapter : int | None = Field(default = None)
-    test_no : int | None = Field(default = None)
-    question_no_in_test : int | None = Field(default = None)
+    explanation : str | None = None
+    chapter : int | None = None
+    test_no : int | None = None
+    question_no_in_test : int | None = None
+
+class QuestionPut(BaseModel):
+    id : int
+    question : str
+    option_a : str
+    option_b : str
+    option_c : str
+    option_d : str
+    answer : str
+    explanation : str | None = None
+    chapter : int | None = None
+    test_no : int | None = None
+    question_no_in_test : int | None = None
+
+class QuestionPatch(BaseModel):
+    id : int
+    question : str | None = None
+    option_a : str | None = None
+    option_b : str | None = None
+    option_c : str | None = None
+    option_d : str | None = None
+    answer : str | None = None
+    explanation : str | None = None
+    chapter : int | None = None
+    test_no : int | None = None
+    question_no_in_test : int | None = None
+
+class TestDetails(BaseModel):
+    id : int
+    test_no : int | None = None
+    question_no_in_test : int | None = None
 
 class Test(BaseModel):
     test_id : int
     test_name : str
     questions : list[Question]
+
+# ===========================================================================================
+# Question operations
+# ===========================================================================================
 
 @app.post("/add_question")
 def api_add_question(question: Question):
@@ -51,29 +85,18 @@ def api_add_question(question: Question):
 def api_add_questions(questions: list[Question]):
     rows = []
     for question in questions:
-        rows.append((question.question, question.option_a, question.option_b, question.option_c, question.option_d, question.answer, question.explanation, question.chapter))
+        rows.append((question.question, question.option_a, question.option_b, question.option_c, question.option_d, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
     insert_questions(rows)
-    return {"message": "Questions added successfully"}
+    return {"message": f"{len(rows)} Questions added successfully"}
 
-@app.put("/update_question")
-def api_update_question(question: Question):
-    update_a_question(
-        question.id, question.question, question.option_a, question.option_b, 
-        question.option_c, question.option_d, question.answer, question.explanation, 
-        question.chapter, question.test_no, question.question_no_in_test
-    )
+@app.patch("/update_question")
+def api_update_question(question: QuestionPatch):
+    update_a_question(question)
     return {"message": "Question updated successfully"}
 
-@app.put("/update_questions")
-def api_update_questions(questions: list[Question]):
-    rows = []
-    for question in questions:
-        rows.append((
-            question.question, question.option_a, question.option_b, question.option_c,
-            question.option_d, question.answer, question.explanation, question.chapter,
-            question.test_no, question.question_no_in_test, question.id
-        ))
-    update_questions(rows)
+@app.patch("/update_questions")
+def api_update_questions(questions: list[QuestionPatch]):
+    update_questions(questions)
     return {"message": "Questions updated successfully"}
 
 @app.delete("/delete_question")
@@ -110,25 +133,26 @@ def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int])
     delete_questions_from_test(test_no, questions)
     return {"message": f"{len(questions)} Questions deleted successfully"}
 
-# @app.post("/add_test")
-# def api_add_test(test: Test):
-#     return {"message": "Test added successfully"}
-
-@app.post("/add_test_details")
-def api_add_test_details(test_no: int, question_no_in_test: int, id: int):
-    try:
-        insert_test_details(test_no, question_no_in_test, id)
-        return {"message": "Test details added successfully"}
-    except Exception as e:
-        return {"message": "Slot Already Filled"}
-
+@app.patch("/update_test_detail")
+def api_update_test_detail(test_detail: TestDetails):
+    update_questions(test_detail)
+    return {"message": "Test detail updated successfully"}
 
 # ===========================================================================================
 # Test-details operations
 # ===========================================================================================
 
+@app.get("/test/{test_no}")
+def get_test_details(test_no: int):
+    test_data = get_test(test_no)
+    if not test_data:
+        return {"message": "Test not found"}
+    return test_data
+
 @app.post("/test_score")
 def api_test_score(test_no: int, answers: list[str]):
+    if not get_test(test_no):
+        return {"message": "Test not found"}
     correct_ans = get_ans_list(test_no)
     if not correct_ans:
         return {"message": "Test ID Invalid"}
@@ -141,3 +165,10 @@ def api_test_score(test_no: int, answers: list[str]):
         else:
             total -= 0.25
     return {"total": total}
+
+# ===========================================================================================
+# Endpoints
+# ===========================================================================================
+
+# ("/dashboard")
+# ("/login")
