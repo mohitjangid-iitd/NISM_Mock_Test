@@ -49,6 +49,18 @@ def make_db():
         )
         """
     )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS refresh_token(
+            id INTEGER PRIMARY KEY, 
+            user_id INTEGER NOT NULL,
+            token TEXT UNIQUE NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            expires_at DATETIME,
+            FOREIGN KEY(user_id) REFERENCES user(id)
+        )
+        """
+    )
 
     conn.commit()
     conn.close()
@@ -192,6 +204,17 @@ def get_ans_list(Test_no: int):
 # ===========================================================================================
 # User operations
 # ===========================================================================================
+def get_user_by_id(user_id: int):
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT * FROM user WHERE id = ?
+        """, (user_id,))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row) if row else None
 
 def fetch_or_create_user(google_id: str, name: str | None = None, email: str | None = None, profile_picture_url: str | None = None):
     conn = db.connect("NISM_Moke.db")
@@ -214,3 +237,60 @@ def fetch_or_create_user(google_id: str, name: str | None = None, email: str | N
     row = cur.fetchone()
     conn.close()
     return dict(row)
+
+#=================================
+# Refresh token operations
+#=================================
+
+def create_refresh_token(user_id: int, token: str, duration: int):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO refresh_token(user_id, token, expires_at) VALUES (?, ?, datetime('now', ? || ' days'))",
+        (user_id, token, f"+{duration}")
+    )
+    conn.commit()
+    conn.close()
+
+def get_refresh_token(token: str):
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT * FROM refresh_token WHERE token = ?
+        """, (token,))
+    row = cur.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def delete_refresh_token(token: str):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.execute(
+        """
+        DELETE FROM refresh_token WHERE token = ?
+        """, (token,))
+    conn.commit()
+    conn.close()
+
+def delete_refresh_token_by_user_id(user_id: int):
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.execute(
+        """
+        DELETE FROM refresh_token WHERE user_id = ?
+        """, (user_id,))
+    conn.commit()
+    conn.close()
+
+def clear_outdated_refresh_token():
+    conn = db.connect("NISM_Moke.db")
+    cur = conn.cursor()
+    cur.execute(
+        """
+        DELETE FROM refresh_token WHERE expires_at < datetime('now')
+        """
+    )
+    conn.commit()
+    conn.close()

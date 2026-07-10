@@ -1,12 +1,20 @@
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse, JSONResponse
-from dotenv import load_dotenv
-from jose import jwt
-from datetime import datetime, timezone, timedelta
 import os
 import urllib.parse
 import requests
-from database import fetch_or_create_user
+import secrets
+from dotenv import load_dotenv
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse, JSONResponse
+from jose import jwt
+from datetime import datetime, timedelta
+from database import (
+    fetch_or_create_user,
+    create_refresh_token, 
+    delete_refresh_token,
+    delete_refresh_token_by_user_id,
+    get_refresh_token,
+    get_user_by_id
+)
 
 load_dotenv()
 
@@ -19,10 +27,16 @@ ALGORITHM = "HS256"
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 
+ACCESS_TOKEN_AGE_MINUTES = 15
+REFRESH_TOKEN_AGE_DAYS = 1
+
 def create_jwt_token(payload: dict):
-    expiry = datetime.utcnow() + timedelta(hours=24)
+    expiry = datetime.utcnow() + timedelta(minutes = ACCESS_TOKEN_AGE_MINUTES)
     payload["exp"] = expiry
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+def decode_jwt_token(token: str):
+    return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
 # ===========================
 # APIs
@@ -94,17 +108,97 @@ def google_callback(request: Request):
         raise HTTPException(status_code=400, detail="Missing required user information")
 
     user = fetch_or_create_user(google_id, name, email, profile_picture_url)
-    token = create_jwt_token({
+    access_token = create_jwt_token({
         "user_id": user["id"],
+        "iat": datetime.utcnow(),
         "is_paid": user["is_paid"]
     })
+
+    # Creating refresh token
+    token = secrets.token_urlsafe(32)
+    refresh_token = create_refresh_token(
+        user_id=user["id"],
+        token=token,
+        duration=REFRESH_TOKEN_AGE_DAYS
+    )
+
     response = RedirectResponse(url=f"{DOMAIN_BASE}/dashboard")
     response.set_cookie(
-        key="token",
+        key="access_token",
+        value=access_token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=60*ACCESS_TOKEN_AGE_MINUTES
+    )
+    response.set_cookie(
+        key="refresh_token",
         value=token,
         httponly=True,
         secure=True,
         samesite="lax",
-        max_age=60*60*24
+        max_age=60*60*24*REFRESH_TOKEN_AGE_DAYS
     )
+
     return response
+
+@router.get("/auth/logout")
+def logout(request: Request):
+    try:
+        token = request.cookies.get("refresh_token")
+        if not token:
+            raise HTTPException(status_code=401, detail="No token found")
+        token_info = get_refresh_token(token)
+        if not token_info:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        DOMAIN_BASE = os.environ.get("DOMAIN_BASE")
+        if not DOMAIN_BASE:
+            raise HTTPException(status_code=500, detail="Domain base not configured")
+        delete_refresh_token(token)
+        response = RedirectResponse(url=f"{DOMAIN_BASE}/login")
+        response.delete_cookie("access_token")
+        response.delete_cookie("refresh_token")
+        return response
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to logout: {e}")
+
+@router.post("/auth/refresh")
+def refresh_access_token(request: Request):
+    try:
+        token = request.cookies.get("refresh_token")
+        if not token:
+            raise HTTPException(status_code=401, detail="No token found")
+        
+        token_info = get_refresh_token(token)
+        if not token_info:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        
+        expires_at = datetime.strptime(token_info["expires_at"], "%Y-%m-%d %H:%M:%S")
+        if expires_at < datetime.utcnow():
+            raise HTTPException(status_code=401, detail="Token expired")
+        else:
+            user = get_user_by_id(token_info["user_id"])
+            if not user:
+                raise HTTPException(status_code=401, detail="Invalid token")
+                
+            access_token = create_jwt_token({
+                "user_id": user["id"],
+                "iat": datetime.utcnow(),
+                "is_paid": user["is_paid"]
+            })
+        response = JSONResponse(content={"status": "ok"})
+        response.set_cookie(
+            key="access_token",
+            value=access_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=60*15
+        )
+        return response
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
