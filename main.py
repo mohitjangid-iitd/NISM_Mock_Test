@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
+from typing import Any
 from pydantic import BaseModel, Field
 from database import (
     make_db, get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
@@ -27,7 +28,7 @@ app.include_router(auth_router, tags=["auth"])
 # ===========================================================================================
 
 @app.get("/")
-def read_root():
+def read_root() -> dict[str, str]:
     return {"message": "Hello World"}
 
 # ===========================================================================================
@@ -88,12 +89,12 @@ class Test(BaseModel):
 # ===========================================================================================
 
 @app.post("/add_question")
-def api_add_question(question: Question):
+def api_add_question(question: Question) -> dict[str, str]:
     insert_a_question(question.question, question.option_a, question.option_b, question.option_c, question.option_d, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test)
     return {"message": "Question added successfully"}
 
 @app.post("/add_questions")
-def api_add_questions(questions: list[Question]):
+def api_add_questions(questions: list[Question]) -> dict[str, str]:
     rows = []
     for question in questions:
         rows.append((question.question, question.option_a, question.option_b, question.option_c, question.option_d, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
@@ -101,24 +102,24 @@ def api_add_questions(questions: list[Question]):
     return {"message": f"{len(rows)} Questions added successfully"}
 
 @app.patch("/update_question")
-def api_update_question(question: QuestionPatch):
+def api_update_question(question: QuestionPatch) -> dict[str, str]:
     update_a_question(question)
     return {"message": "Question updated successfully"}
 
 @app.patch("/update_questions")
-def api_update_questions(questions: list[QuestionPatch]):
+def api_update_questions(questions: list[QuestionPatch]) -> dict[str, str]:
     update_questions(questions)
     return {"message": "Questions updated successfully"}
 
 @app.delete("/delete_question")
-def api_delete_question(id: int):
+def api_delete_question(id: int) -> dict[str, str]:
     if not get_a_question(id):
         return {"message": "Question not found"}
     delete_a_question(id)
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions")
-def api_delete_questions(ids: list[int]):
+def api_delete_questions(ids: list[int]) -> dict[str, str]:
     questions = [id for id in ids if get_a_question(id) is not None]
     if not questions:
         return {"message": "No Questions Found"}
@@ -126,7 +127,7 @@ def api_delete_questions(ids: list[int]):
     return {"message": f"{len(questions)} Questions deleted successfully"}
 
 @app.delete("/delete_a_question_from_test")
-def api_delete_a_question_from_test(test_no: int, question_no_in_test: int):
+def api_delete_a_question_from_test(test_no: int, question_no_in_test: int) -> dict[str, str]:
     if not get_test(test_no):
         return {"message": "Test not found"}
     if not get_a_question_from_test(test_no, question_no_in_test):
@@ -135,7 +136,7 @@ def api_delete_a_question_from_test(test_no: int, question_no_in_test: int):
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions_from_test")
-def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
+def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int]) -> dict[str, str]:
     if not get_test(test_no):
         return {"message": "Test not found"}
     questions = [q for q in question_no_in_test if get_a_question_from_test(test_no, q) is not None]
@@ -145,7 +146,7 @@ def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int])
     return {"message": f"{len(questions)} Questions deleted successfully"}
 
 @app.patch("/update_test_detail")
-def api_update_test_detail(test_detail: TestDetails):
+def api_update_test_detail(test_detail: TestDetails) -> dict[str, str]:
     update_questions(test_detail)
     return {"message": "Test detail updated successfully"}
 
@@ -154,14 +155,14 @@ def api_update_test_detail(test_detail: TestDetails):
 # ===========================================================================================
 
 @app.get("/test/{test_no}")
-def get_test_details(test_no: int):
+def get_test_details(test_no: int) -> Any:
     test_data = get_test(test_no)
     if not test_data:
         return {"message": "Test not found"}
     return test_data
 
 @app.post("/test_score")
-def api_test_score(test_no: int, answers: list[str]):
+def api_test_score(test_no: int, answers: list[str]) -> Any:
     if not get_test(test_no):
         return {"message": "Test not found"}
     correct_ans = get_ans_list(test_no)
@@ -182,11 +183,11 @@ def api_test_score(test_no: int, answers: list[str]):
 # ===========================================================================================
 
 @app.get("/dashboard")
-def api_dashboard(logout: bool = False):
+def api_dashboard(logout: bool = False) -> Any:
     if logout:
         return RedirectResponse(url="/auth/logout")
     return {"message": "Dashboard"}
 
 @app.get("/login")
-def api_login():
+def api_login() -> dict[str, str]:
     return {"message": "Login"}
