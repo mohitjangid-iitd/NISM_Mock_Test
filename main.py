@@ -203,9 +203,7 @@ def api_test_score(test_no: int, answers: list[str]) -> Any:
 # ===========================================================================================
 
 @app.get("/dashboard")
-def api_dashboard(logout: bool = False) -> Any:
-    if logout:
-        return RedirectResponse(url="/auth/logout")
+def api_dashboard() -> Any:
     return {"message": "Dashboard"}
 
 @app.get("/login")
