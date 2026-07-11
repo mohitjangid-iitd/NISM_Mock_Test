@@ -6,13 +6,23 @@ from contextlib import asynccontextmanager
 from typing import Any
 from pydantic import BaseModel, Field
 from database import (
-    make_db, get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
-    update_a_question, update_questions, delete_a_question, 
-    delete_questions, delete_a_question_from_test, delete_questions_from_test,
-    get_test, get_ans_list, expire_subscription, save_update_test_attempt
+    make_db,
+
+    get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
+    update_a_question, update_questions, delete_a_question, delete_questions,
+    delete_a_question_from_test, delete_questions_from_test,
+
+    get_valid_test_no, get_test, get_ans_list, get_list_of_attempted_tests,
+    get_attempted_test_info, save_update_test_attempt, clear_test_response,
+    
+    get_user_by_id, get_user_by_google_id, user_is_paid, update_user_is_paid,
+    check_subscription_validity, delete_expired_subscriptions,
+
+    clear_outdated_refresh_token,
+
+    get_admin_by_id
 )
-from auth import router as auth_router
-from auth import require_role
+from auth import router as auth_router, require_role
 
 
 # ===========================================================================================
@@ -22,10 +32,10 @@ from auth import require_role
 def _run_daily_expiry():
     while True:
         try:
-            count = expire_subscription()
-            print(f"[expiry] {count} subscriptions expired")
+            count = delete_expired_subscriptions()
+            print(f"🗑️  {count} subscriptions expired")
         except Exception as e:
-            print(f"[expiry] Failed: {e}")
+            print(f"🗑️  Failed: {e}")
         time.sleep(86400)
 
 @asynccontextmanager

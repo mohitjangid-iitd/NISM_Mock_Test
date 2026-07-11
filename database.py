@@ -78,7 +78,8 @@ def make_db():
                 token TEXT UNIQUE NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 expires_at DATETIME,
-                FOREIGN KEY(user_id) REFERENCES user(id) AND FOREIGN KEY(admin_id) REFERENCES admin(id) 
+                FOREIGN KEY(user_id) REFERENCES user(id),
+                FOREIGN KEY(admin_id) REFERENCES admin(id)
             )
             """
         )
@@ -261,18 +262,18 @@ def get_ans_list(test_no: int) -> list[str] | None:
     finally:
         conn.close()
 
-def get_test_attempted(user_id: int) -> list[dict[str, Any]] | None:
+def get_list_of_attempted_tests(user_id: int) -> list[int] | None:
     conn = db.connect("NISM_Moke.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
         cur.execute("""SELECT test_no FROM test_attempts WHERE user_id = ?""", (user_id,))
         rows = cur.fetchall()
-        return [{"test_no": row["test_no"]} for row in rows] if rows else None
+        return [row["test_no"] for row in rows] if rows else None
     finally:
         conn.close()
 
-def get_test_attempt(user_id: int, test_no: int) -> dict[str, Any] | None:
+def get_attempted_test_info(user_id: int, test_no: int) -> dict[str, Any] | None:
     conn = db.connect("NISM_Moke.db")
     conn.row_factory = db.Row
     try:
@@ -343,6 +344,7 @@ def clear_test_response(user_id: int, test_no: int):
 # ===========================================================================================
 # User operations
 # ===========================================================================================
+
 def get_user_by_id(user_id: int) -> dict[str, Any] | None:
     conn = db.connect("NISM_Moke.db")
     conn.row_factory = db.Row
@@ -372,6 +374,20 @@ def fetch_or_create_user(google_id: str, name: str | None = None, email: str | N
                     profile_picture_url = excluded.profile_picture_url
             """, (google_id, name, email, profile_picture_url))
         conn.commit()
+        cur.execute(
+            """
+            SELECT * FROM user WHERE google_id = ?
+            """, (google_id,))
+        row = cur.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+def get_user_by_google_id(google_id: str) -> dict[str, Any] | None:
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
         cur.execute(
             """
             SELECT * FROM user WHERE google_id = ?
@@ -415,7 +431,7 @@ def update_user_is_paid(user_id: int, is_paid: int):
     finally:
         conn.close()
 
-def check_subscription(user_id: int) -> bool:
+def check_subscription_validity(user_id: int) -> bool:
     conn = db.connect("NISM_Moke.db")
     try:
         cur = conn.cursor()
@@ -430,7 +446,7 @@ def check_subscription(user_id: int) -> bool:
     finally:
         conn.close()
 
-def expire_subscription() -> int:
+def delete_expired_subscriptions() -> int:
     conn = db.connect("NISM_Moke.db")
     try:
         cur = conn.cursor()
