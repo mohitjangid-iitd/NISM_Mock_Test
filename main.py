@@ -116,12 +116,16 @@ def api_add_questions(questions: list[Question]) -> dict[str, str]:
 
 @app.patch("/update_question")
 def api_update_question(question: QuestionPatch) -> dict[str, str]:
-    update_a_question(question)
+    data = question.model_dump(exclude={"id"}, exclude_none=True)
+    if not data:
+        return {"message": "No fields to update"}
+    update_a_question(question.id, data)
     return {"message": "Question updated successfully"}
 
 @app.patch("/update_questions")
 def api_update_questions(questions: list[QuestionPatch]) -> dict[str, str]:
-    update_questions(questions)
+    rows = [q.model_dump(exclude_none=True) for q in questions]
+    update_questions(rows)
     return {"message": "Questions updated successfully"}
 
 @app.delete("/delete_question")
@@ -160,7 +164,10 @@ def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int])
 
 @app.patch("/update_test_detail")
 def api_update_test_detail(test_detail: TestDetails) -> dict[str, str]:
-    update_questions(test_detail)
+    data = test_detail.model_dump(exclude={"id"}, exclude_none=True)
+    if not data:
+        return {"message": "No fields to update"}
+    update_a_question(test_detail.id, data)
     return {"message": "Test detail updated successfully"}
 
 # ===========================================================================================

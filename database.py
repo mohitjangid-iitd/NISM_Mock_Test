@@ -1,7 +1,7 @@
 import sqlite3 as db
 import bcrypt
 import json
-from datetime import date
+import datetime
 from typing import Any
 
 def make_db():
@@ -424,7 +424,7 @@ def check_subscription(user_id: int) -> bool:
         row = cur.fetchone()
         if row is None or row[0] is None:
             return False
-        return row[0] >= date.today().isoformat()
+        return row[0] >= datetime.datetime.today().isoformat()
     finally:
         conn.close()
 

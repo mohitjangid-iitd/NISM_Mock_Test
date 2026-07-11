@@ -142,7 +142,7 @@ def google_callback(request: Request):
 
     return response
 
-@router.get("/auth/logout")
+@router.delete("/auth/logout")
 def logout(request: Request):
     try:
         token = request.cookies.get("refresh_token")
