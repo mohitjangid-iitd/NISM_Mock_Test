@@ -72,11 +72,13 @@ def make_db():
             """
             CREATE TABLE IF NOT EXISTS refresh_token(
                 id INTEGER PRIMARY KEY, 
-                user_id INTEGER NOT NULL,
+                user_id INTEGER,
+                admin_id INTEGER,
+                role TEXT NOT NULL,
                 token TEXT UNIQUE NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 expires_at DATETIME,
-                FOREIGN KEY(user_id) REFERENCES user(id)
+                FOREIGN KEY(user_id) REFERENCES user(id) AND FOREIGN KEY(admin_id) REFERENCES admin(id) 
             )
             """
         )
@@ -446,13 +448,16 @@ def expire_subscription() -> int:
 # Refresh token operations
 # ===========================================================================================
 
-def create_refresh_token(user_id: int, token: str, duration: int):
+def create_refresh_token(token: str, duration: int, role: str, user_id: int | None = None, admin_id: int | None = None):
     conn = db.connect("NISM_Moke.db")
     try:
         cur = conn.cursor()
         cur.execute(
-            "INSERT INTO refresh_token(user_id, token, expires_at) VALUES (?, ?, datetime('now', ? || ' days'))",
-            (user_id, token, f"+{duration}")
+            """
+            INSERT INTO refresh_token(user_id, admin_id, role, token, expires_at) 
+            VALUES (?, ?, ?, ?, datetime('now', ? || ' days'))
+            """,
+            (user_id, admin_id, role, token, f"+{duration}")
         )
         conn.commit()
     finally:
@@ -513,16 +518,32 @@ def clear_outdated_refresh_token():
 # Admin Table Operations
 # ===========================================================================================
 
-def verify_admin(username: str, password: str) -> bool:
+def get_admin_by_id(admin_id: int) -> dict[str, Any] | None:
     conn = db.connect("NISM_Moke.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
         cur.execute(
             """
-            SELECT password_hash FROM admin WHERE username = ?
+            SELECT * FROM admin WHERE id = ?
+            """, (admin_id,))
+        row = cur.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+def verify_admin_credentials(username: str, password: str) -> dict[str, Any] | None:
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM admin WHERE username = ?
             """, (username.lower(),))
         row = cur.fetchone()
-        return bcrypt.checkpw(password.encode('utf-8'), row['password_hash']) if row else False
+        if row and bcrypt.checkpw(password.encode('utf-8'), row['password_hash']):
+            return dict(row)
+        return None
     finally:
         conn.close()

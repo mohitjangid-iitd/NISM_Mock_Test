@@ -13,7 +13,9 @@ from database import (
     delete_refresh_token,
     delete_refresh_token_by_user_id,
     get_refresh_token,
-    get_user_by_id
+    get_user_by_id,
+    verify_admin_credentials,
+    get_admin_by_id
 )
 
 load_dotenv()
@@ -30,6 +32,18 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 ACCESS_TOKEN_AGE_MINUTES = 15
 REFRESH_TOKEN_AGE_DAYS = 1
 
+ADMIN_ACCESS_TOKEN_AGE_MINUTES = 15
+ADMIN_REFRESH_TOKEN_AGE_DAYS = 30
+
+LOGOUT_REDIRECT_URL = {
+    "user": "/login",
+    "admin": "/admin/login",
+}
+
+# ===========================================================================================
+# Helper functions
+# ===========================================================================================
+
 def create_jwt_token(payload: dict):
     expiry = datetime.utcnow() + timedelta(minutes = ACCESS_TOKEN_AGE_MINUTES)
     payload["exp"] = expiry
@@ -38,9 +52,9 @@ def create_jwt_token(payload: dict):
 def decode_jwt_token(token: str):
     return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
-# ===========================
-# APIs
-# ===========================
+# ===========================================================================================
+# User Auth APIs
+# ===========================================================================================
 
 @router.get("/auth/google")
 async def google_auth():
@@ -116,10 +130,11 @@ def google_callback(request: Request):
 
     # Creating refresh token
     token = secrets.token_urlsafe(32)
-    refresh_token = create_refresh_token(
-        user_id=user["id"],
+    create_refresh_token(
         token=token,
-        duration=REFRESH_TOKEN_AGE_DAYS
+        duration=REFRESH_TOKEN_AGE_DAYS,
+        role="user",
+        user_id=user["id"]
     )
 
     response = RedirectResponse(url=f"{DOMAIN_BASE}/dashboard")
@@ -139,8 +154,83 @@ def google_callback(request: Request):
         samesite="lax",
         max_age=60*60*24*REFRESH_TOKEN_AGE_DAYS
     )
+    response.set_cookie(
+        key="role",
+        value="user",
+        httponly=False,
+        secure=True,
+        samesite="lax",
+        max_age=60*60*24*REFRESH_TOKEN_AGE_DAYS
+    )
 
     return response
+
+# ===========================================================================================
+# Admin Auth APIs
+# ===========================================================================================
+
+@router.post("/admin/login")
+async def admin_login(request: Request):
+    try:
+        data = await request.json()
+        username = data.get("username")
+        password = data.get("password")
+
+        if not username or not password:
+            raise HTTPException(status_code=401, detail="Invalid username or password")
+
+        admin = verify_admin_credentials(username, password)
+        if not admin:
+            raise HTTPException(status_code=401, detail="Invalid username or password")
+
+        access_token = create_jwt_token({
+            "admin_id": admin["id"],
+            "iat": datetime.utcnow(),
+        })
+
+        token = secrets.token_urlsafe(32)
+        create_refresh_token(
+            token=token,
+            duration=ADMIN_REFRESH_TOKEN_AGE_DAYS,
+            role="admin",
+            admin_id=admin["id"]
+        )
+
+        response = RedirectResponse(url="/admin")
+        response.set_cookie(
+            key="access_token",
+            value=access_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=60*ADMIN_ACCESS_TOKEN_AGE_MINUTES
+        )
+
+        response.set_cookie(
+            key="refresh_token",
+            value=token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=60*60*24*ADMIN_REFRESH_TOKEN_AGE_DAYS
+        )
+        response.set_cookie(
+            key="role",
+            value="admin",
+            httponly=False,
+            secure=True,
+            samesite="lax",
+            max_age=60*60*24*ADMIN_REFRESH_TOKEN_AGE_DAYS
+        )
+        return response
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Unexpected error: {e}")
+
+# ===========================================================================================
+# Logout APIs
+# ===========================================================================================
 
 @router.delete("/auth/logout")
 def logout(request: Request):
@@ -155,14 +245,19 @@ def logout(request: Request):
         if not DOMAIN_BASE:
             raise HTTPException(status_code=500, detail="Domain base not configured")
         delete_refresh_token(token)
-        response = RedirectResponse(url=f"{DOMAIN_BASE}/login")
+        response = RedirectResponse(url=f"{DOMAIN_BASE}/{LOGOUT_REDIRECT_URL[token_info['role']]}")
         response.delete_cookie("access_token")
         response.delete_cookie("refresh_token")
+        response.delete_cookie("role")
         return response
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Failed to logout: {e}")
+
+# ===========================================================================================
+# Refresh token APIs
+# ===========================================================================================
 
 @router.post("/auth/refresh")
 def refresh_access_token(request: Request):
@@ -179,20 +274,39 @@ def refresh_access_token(request: Request):
         if expires_at < datetime.utcnow():
             raise HTTPException(status_code=401, detail="Token expired")
         else:
-            user = get_user_by_id(token_info["user_id"])
-            if not user:
-                raise HTTPException(status_code=401, detail="Invalid token")
-                
-            access_token = create_jwt_token({
-                "user_id": user["id"],
-                "iat": datetime.utcnow(),
-                "is_paid": user["is_paid"]
-            })
+            if token_info["role"] == "user":
+                user = get_user_by_id(token_info["user_id"])
+                if not user:
+                    raise HTTPException(status_code=401, detail="Invalid token")
+                access_token = create_jwt_token({
+                    "user_id": user["id"],
+                    "iat": datetime.utcnow(),
+                    "is_paid": user["is_paid"]
+                })
+            elif token_info["role"] == "admin":
+                admin = get_admin_by_id(token_info["admin_id"])
+                if not admin:
+                    raise HTTPException(status_code=401, detail="Invalid token")
+                access_token = create_jwt_token({
+                    "admin_id": admin["id"],
+                    "iat": datetime.utcnow(),
+                })
+            else:
+                raise HTTPException(status_code=401, detail="Invalid role")
+
         response = JSONResponse(content={"status": "ok"})
         response.set_cookie(
             key="access_token",
             value=access_token,
             httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=60*15
+        )
+        response.set_cookie(
+            key="role",
+            value=token_info["role"],
+            httponly=False,
             secure=True,
             samesite="lax",
             max_age=60*15
