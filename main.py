@@ -1,3 +1,5 @@
+import time
+import threading
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
@@ -7,7 +9,7 @@ from database import (
     make_db, get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
     update_a_question, update_questions, delete_a_question, 
     delete_questions, delete_a_question_from_test, delete_questions_from_test,
-    get_test, get_ans_list
+    get_test, get_ans_list, expire_subscription
 )
 from auth import router as auth_router
 
@@ -15,9 +17,20 @@ from auth import router as auth_router
 # Lifespan
 # ===========================================================================================
 
+def _run_daily_expiry():
+    while True:
+        try:
+            count = expire_subscription()
+            print(f"[expiry] {count} subscriptions expired")
+        except Exception as e:
+            print(f"[expiry] Failed: {e}")
+        time.sleep(86400)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     make_db()
+    t = threading.Thread(target=_run_daily_expiry, daemon=True)
+    t.start()
     yield
 
 app = FastAPI(lifespan = lifespan)
@@ -38,10 +51,10 @@ def read_root() -> dict[str, str]:
 class Question(BaseModel):
     id : int | None = None
     question : str
-    option_a : str
-    option_b : str
-    option_c : str
-    option_d : str
+    option_A : str
+    option_B : str
+    option_C : str
+    option_D : str
     answer : str
     explanation : str | None = None
     chapter : int | None = None
@@ -51,10 +64,10 @@ class Question(BaseModel):
 class QuestionPut(BaseModel):
     id : int
     question : str
-    option_a : str
-    option_b : str
-    option_c : str
-    option_d : str
+    option_A : str
+    option_B : str
+    option_C : str
+    option_D : str
     answer : str
     explanation : str | None = None
     chapter : int | None = None
@@ -64,10 +77,10 @@ class QuestionPut(BaseModel):
 class QuestionPatch(BaseModel):
     id : int
     question : str | None = None
-    option_a : str | None = None
-    option_b : str | None = None
-    option_c : str | None = None
-    option_d : str | None = None
+    option_A : str | None = None
+    option_B : str | None = None
+    option_C : str | None = None
+    option_D : str | None = None
     answer : str | None = None
     explanation : str | None = None
     chapter : int | None = None
@@ -90,14 +103,14 @@ class Test(BaseModel):
 
 @app.post("/add_question")
 def api_add_question(question: Question) -> dict[str, str]:
-    insert_a_question(question.question, question.option_a, question.option_b, question.option_c, question.option_d, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test)
+    insert_a_question(question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test)
     return {"message": "Question added successfully"}
 
 @app.post("/add_questions")
 def api_add_questions(questions: list[Question]) -> dict[str, str]:
     rows = []
     for question in questions:
-        rows.append((question.question, question.option_a, question.option_b, question.option_c, question.option_d, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
+        rows.append((question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
     insert_questions(rows)
     return {"message": f"{len(rows)} Questions added successfully"}
 

@@ -1,5 +1,7 @@
 import sqlite3 as db
 import bcrypt
+import json
+from datetime import date
 from typing import Any
 
 def make_db():
@@ -10,17 +12,17 @@ def make_db():
         cur.execute(
             """CREATE TABLE IF NOT EXISTS questions(
             id INTEGER PRIMARY KEY, 
-            Question TEXT, 
-            Option_A TEXT, 
-            Option_B TEXT, 
-            Option_C TEXT, 
-            Option_D TEXT, 
-            Answer TEXT CHECK(Answer in ('A', 'B', 'C', 'D')), 
-            Explanation TEXT, 
-            Chapter INTEGER, 
-            Test_no INTEGER, 
-            Question_no_in_test INTEGER,
-            UNIQUE(Test_no, Question_no_in_test)
+            question TEXT, 
+            option_A TEXT, 
+            option_B TEXT, 
+            option_C TEXT, 
+            option_D TEXT, 
+            answer TEXT CHECK(Answer in ('A', 'B', 'C', 'D')), 
+            explanation TEXT, 
+            chapter INTEGER, 
+            test_no INTEGER, 
+            question_no_in_test INTEGER,
+            UNIQUE(test_no, question_no_in_test)
             )"""
         )
 
@@ -46,10 +48,22 @@ def make_db():
                 profile_picture_url TEXT,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                 is_paid BOOLEAN DEFAULT 0,
-                subscription_start_date DATE DEFAULT (date('now')),
-                subscription_end_date DATE,
-                test_attempted TEXT DEFAULT "[]",
-                test_scores TEXT DEFAULT "[]"
+                subscription_start_date DATE,
+                subscription_end_date DATE
+            )
+            """
+        )
+
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS test_attempts(
+                id INTEGER PRIMARY KEY, 
+                user_id INTEGER NOT NULL,
+                test_no INTEGER NOT NULL,
+                score INTEGER NOT NULL,
+                answer_submitted TEXT DEFAULT '[]',
+                attempt_date DATE DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES user(id)
             )
             """
         )
@@ -92,20 +106,20 @@ def get_a_question_from_test(test_no: int, question_no_in_test: int) -> dict[str
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
-        cur.execute("""SELECT * FROM questions WHERE Test_no = ? AND Question_no_in_test = ?""", (test_no, question_no_in_test))
+        cur.execute("""SELECT * FROM questions WHERE test_no = ? AND question_no_in_test = ?""", (test_no, question_no_in_test))
         row = cur.fetchone()
         return dict(row) if row else None
     finally:
         conn.close()
 
-def insert_a_question(question: str, option_a: str, option_b: str, option_c: str, option_d: str, answer: str, explanation: str, chapter: int, test_no: int | None = None, question_no_in_test: int | None = None):
+def insert_a_question(question: str, option_A: str, option_B: str, option_C: str, option_D: str, answer: str, explanation: str, chapter: int, test_no: int | None = None, question_no_in_test: int | None = None):
     conn = db.connect("NISM_Moke.db")
     try:
         cur = conn.cursor()
         cur.execute("""INSERT INTO questions
-        (Question, Option_A, Option_B, Option_C, Option_D, Answer, Explanation, Chapter, Test_no, Question_no_in_test)
+        (question, option_A, option_B, option_C, option_D, answer, explanation, chapter, test_no, question_no_in_test)
         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (question, option_a, option_b, option_c, option_d, answer, explanation, chapter, test_no, question_no_in_test))
+        """, (question, option_A, option_B, option_C, option_D, answer, explanation, chapter, test_no, question_no_in_test))
         conn.commit()
     finally:
         conn.close()
@@ -115,7 +129,7 @@ def insert_questions(rows: list[tuple]):
     try:
         cur = conn.cursor()
         cur.executemany("""INSERT INTO questions
-        (Question, Option_A, Option_B, Option_C, Option_D, Answer, Explanation, Chapter, Test_no, Question_no_in_test)
+        (question, option_A, option_B, option_C, option_D, answer, explanation, chapter, test_no, question_no_in_test)
         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, rows)
         conn.commit()
@@ -194,7 +208,7 @@ def delete_a_question_from_test(test_no: int, question_no_in_test: int):
     conn = db.connect("NISM_Moke.db")
     try:
         cur = conn.cursor()
-        cur.execute("""DELETE FROM questions WHERE Test_no = ? AND Question_no_in_test = ?""", (test_no, question_no_in_test))
+        cur.execute("""DELETE FROM questions WHERE test_no = ? AND question_no_in_test = ?""", (test_no, question_no_in_test))
         conn.commit()
     finally:
         conn.close()
@@ -203,7 +217,7 @@ def delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
     conn = db.connect("NISM_Moke.db")
     try:
         cur = conn.cursor()
-        cur.executemany("""DELETE FROM questions WHERE Test_no = ? AND Question_no_in_test = ?""", [(test_no, q) for q in question_no_in_test])
+        cur.executemany("""DELETE FROM questions WHERE test_no = ? AND question_no_in_test = ?""", [(test_no, q) for q in question_no_in_test])
         conn.commit()
     finally:
         conn.close()
@@ -212,24 +226,115 @@ def delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
 # Test operations
 # ===========================================================================================
 
-def get_test(Test_no: int) -> list[dict[str, Any]] | None:
+def get_valid_test_no() -> list[int]:
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """SELECT test_no FROM questions WHERE test_no IS NOT NULL GROUP BY test_no HAVING count(*) >= 100 ORDER BY test_no"""
+        )
+        rows = cur.fetchall()
+        return [row[0] for row in rows]
+    finally:
+        conn.close()
+
+def get_test(test_no: int) -> list[dict[str, Any]] | None:
     conn = db.connect("NISM_Moke.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
-        cur.execute("""SELECT * FROM questions WHERE Test_no = ? ORDER BY Question_no_in_test""", (Test_no,))
+        cur.execute("""SELECT * FROM questions WHERE test_no = ? ORDER BY question_no_in_test""", (test_no,))
         rows = cur.fetchall()
         return [dict(row) for row in rows] if rows else None
     finally:
         conn.close()
 
-def get_ans_list(Test_no: int) -> list[str] | None:
+def get_ans_list(test_no: int) -> list[str] | None:
     conn = db.connect("NISM_Moke.db")
     try:
         cur = conn.cursor()
-        cur.execute("""SELECT Answer FROM questions WHERE Test_no = ? ORDER BY Question_no_in_test""", (Test_no,))
+        cur.execute("""SELECT answer FROM questions WHERE test_no = ? ORDER BY question_no_in_test""", (test_no,))
         rows = cur.fetchall()
         return [row[0] for row in rows] if rows else None
+    finally:
+        conn.close()
+
+def get_test_attempted(user_id: int) -> list[dict[str, Any]] | None:
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
+        cur.execute("""SELECT test_no FROM test_attempts WHERE user_id = ?""", (user_id,))
+        rows = cur.fetchall()
+        return [{"test_no": row["test_no"]} for row in rows] if rows else None
+    finally:
+        conn.close()
+
+def get_test_attempt(user_id: int, test_no: int) -> dict[str, Any] | None:
+    conn = db.connect("NISM_Moke.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
+        cur.execute("""SELECT * FROM test_attempts WHERE user_id = ? AND test_no = ?""", (user_id, test_no))
+        row = cur.fetchone()
+        if row:
+            res = dict(row)
+            if res.get("answer_submitted"):
+                try:
+                    res["answer_submitted"] = json.loads(res["answer_submitted"])
+                except Exception:
+                    pass
+            return res
+        return None
+    finally:
+        conn.close()
+
+def save_test_attempt(user_id: int, test_no: int, score: int, answer_submitted: list[str]):
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO test_attempts(user_id, test_no, score, answer_submitted, attempt_date)
+            VALUES(?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """, (user_id, test_no, score, json.dumps(answer_submitted)))
+        conn.commit()
+    finally:
+        conn.close()
+
+def update_test_attempt(user_id: int, test_no: int, score: int, answer_submitted: list[str]):
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            UPDATE test_attempts
+            SET 
+                score = ?,
+                answer_submitted = ?,
+                attempt_date = CURRENT_TIMESTAMP
+            WHERE user_id = ? AND test_no = ?
+            """, (score, json.dumps(answer_submitted), user_id, test_no))
+        conn.commit()
+    finally:
+        conn.close()
+
+def save_update_test_attempt(user_id: int, test_no: int, score: int, answer_submitted: list[str]):
+    test = get_test_attempt(user_id, test_no)
+    if test:
+        update_test_attempt(user_id, test_no, score, answer_submitted)
+    else:
+        save_test_attempt(user_id, test_no, score, answer_submitted)
+
+def clear_test_response(user_id: int, test_no: int):
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            DELETE FROM test_attempts WHERE user_id = ? AND test_no = ?
+            """, (user_id, test_no))
+        conn.commit()
     finally:
         conn.close()
 
@@ -271,6 +376,69 @@ def fetch_or_create_user(google_id: str, name: str | None = None, email: str | N
             """, (google_id,))
         row = cur.fetchone()
         return dict(row) if row else None
+    finally:
+        conn.close()
+
+def user_is_paid(user_id: int) -> bool:
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT is_paid FROM user WHERE id = ?
+            """, (user_id,))
+        row = cur.fetchone()
+        return row[0] == 1
+    finally:
+        conn.close()
+
+def update_user_is_paid(user_id: int, is_paid: int):
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            UPDATE user SET is_paid = ? WHERE id = ?
+            """, (is_paid, user_id))
+        conn.commit()
+        if user_is_paid(user_id):
+            cur.execute(
+                """
+                UPDATE user SET
+                subscription_start_date = DATE('now'),
+                subscription_end_date = DATE('now', '+30 days')
+                WHERE id = ?
+                """, (user_id,))
+            conn.commit()
+    finally:
+        conn.close()
+
+def check_subscription(user_id: int) -> bool:
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT subscription_end_date FROM user WHERE id = ?
+            """, (user_id,))
+        row = cur.fetchone()
+        if row is None or row[0] is None:
+            return False
+        return row[0] >= date.today().isoformat()
+    finally:
+        conn.close()
+
+def expire_subscription() -> int:
+    conn = db.connect("NISM_Moke.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            UPDATE user SET is_paid = 0, subscription_end_date = null, subscription_start_date = null WHERE is_paid = 1 AND subscription_end_date < date('now')
+            """
+        )
+        conn.commit()
+        return cur.rowcount
     finally:
         conn.close()
 
