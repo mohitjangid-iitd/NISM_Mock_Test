@@ -53,6 +53,33 @@ def decode_jwt_token(token: str):
     return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
 # ===========================================================================================
+# RBAC
+# ===========================================================================================
+
+def require_role(request: Request, role: list[str]) -> dict:
+    """Helper to enforce role-based access control inside the function body."""
+    token = request.cookies.get("access_token")
+    if not token:
+        raise HTTPException(status_code=401, detail="No token found")
+    
+    try:
+        payload = decode_jwt_token(token)
+        
+        # Check role based on keys in the token payload
+        token_role = "admin" if "admin_id" in payload else "user" if "user_id" in payload else None
+        
+        if token_role not in role:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Token verification failed: {e}")
+
+# ===========================================================================================
 # User Auth APIs
 # ===========================================================================================
 
@@ -205,7 +232,6 @@ async def admin_login(request: Request):
             samesite="lax",
             max_age=60*ADMIN_ACCESS_TOKEN_AGE_MINUTES
         )
-
         response.set_cookie(
             key="refresh_token",
             value=token,
@@ -301,7 +327,7 @@ def refresh_access_token(request: Request):
             httponly=True,
             secure=True,
             samesite="lax",
-            max_age=60*15
+            max_age=60*ACCESS_TOKEN_AGE_MINUTES
         )
         response.set_cookie(
             key="role",
@@ -309,7 +335,7 @@ def refresh_access_token(request: Request):
             httponly=False,
             secure=True,
             samesite="lax",
-            max_age=60*15
+            max_age=60*ADMIN_ACCESS_TOKEN_AGE_MINUTES
         )
         return response
     except HTTPException:

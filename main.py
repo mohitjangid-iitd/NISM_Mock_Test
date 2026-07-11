@@ -1,6 +1,6 @@
 import time
 import threading
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
 from typing import Any
@@ -9,9 +9,11 @@ from database import (
     make_db, get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
     update_a_question, update_questions, delete_a_question, 
     delete_questions, delete_a_question_from_test, delete_questions_from_test,
-    get_test, get_ans_list, expire_subscription
+    get_test, get_ans_list, expire_subscription, save_update_test_attempt
 )
 from auth import router as auth_router
+from auth import require_role
+
 
 # ===========================================================================================
 # Lifespan
@@ -102,12 +104,14 @@ class Test(BaseModel):
 # ===========================================================================================
 
 @app.post("/add_question")
-def api_add_question(question: Question) -> dict[str, str]:
+def api_add_question(request:Request, question: Question) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     insert_a_question(question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test)
     return {"message": "Question added successfully"}
 
 @app.post("/add_questions")
-def api_add_questions(questions: list[Question]) -> dict[str, str]:
+def api_add_questions(request:Request, questions: list[Question]) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     rows = []
     for question in questions:
         rows.append((question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
@@ -115,7 +119,8 @@ def api_add_questions(questions: list[Question]) -> dict[str, str]:
     return {"message": f"{len(rows)} Questions added successfully"}
 
 @app.patch("/update_question")
-def api_update_question(question: QuestionPatch) -> dict[str, str]:
+def api_update_question(request:Request, question: QuestionPatch) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     data = question.model_dump(exclude={"id"}, exclude_none=True)
     if not data:
         return {"message": "No fields to update"}
@@ -123,20 +128,23 @@ def api_update_question(question: QuestionPatch) -> dict[str, str]:
     return {"message": "Question updated successfully"}
 
 @app.patch("/update_questions")
-def api_update_questions(questions: list[QuestionPatch]) -> dict[str, str]:
+def api_update_questions(request:Request, questions: list[QuestionPatch]) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     rows = [q.model_dump(exclude_none=True) for q in questions]
     update_questions(rows)
     return {"message": "Questions updated successfully"}
 
 @app.delete("/delete_question")
-def api_delete_question(id: int) -> dict[str, str]:
+def api_delete_question(request:Request, id: int) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     if not get_a_question(id):
         return {"message": "Question not found"}
     delete_a_question(id)
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions")
-def api_delete_questions(ids: list[int]) -> dict[str, str]:
+def api_delete_questions(request:Request, ids: list[int]) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     questions = [id for id in ids if get_a_question(id) is not None]
     if not questions:
         return {"message": "No Questions Found"}
@@ -144,7 +152,8 @@ def api_delete_questions(ids: list[int]) -> dict[str, str]:
     return {"message": f"{len(questions)} Questions deleted successfully"}
 
 @app.delete("/delete_a_question_from_test")
-def api_delete_a_question_from_test(test_no: int, question_no_in_test: int) -> dict[str, str]:
+def api_delete_a_question_from_test(request:Request, test_no: int, question_no_in_test: int) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     if not get_test(test_no):
         return {"message": "Test not found"}
     if not get_a_question_from_test(test_no, question_no_in_test):
@@ -153,7 +162,8 @@ def api_delete_a_question_from_test(test_no: int, question_no_in_test: int) -> d
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions_from_test")
-def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int]) -> dict[str, str]:
+def api_delete_questions_from_test(request:Request, test_no: int, question_no_in_test: list[int]) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     if not get_test(test_no):
         return {"message": "Test not found"}
     questions = [q for q in question_no_in_test if get_a_question_from_test(test_no, q) is not None]
@@ -163,7 +173,8 @@ def api_delete_questions_from_test(test_no: int, question_no_in_test: list[int])
     return {"message": f"{len(questions)} Questions deleted successfully"}
 
 @app.patch("/update_test_detail")
-def api_update_test_detail(test_detail: TestDetails) -> dict[str, str]:
+def api_update_test_detail(request:Request, test_detail: TestDetails) -> dict[str, str]:
+    payload = require_role(request, ["admin"])
     data = test_detail.model_dump(exclude={"id"}, exclude_none=True)
     if not data:
         return {"message": "No fields to update"}
@@ -175,14 +186,16 @@ def api_update_test_detail(test_detail: TestDetails) -> dict[str, str]:
 # ===========================================================================================
 
 @app.get("/test/{test_no}")
-def get_test_details(test_no: int) -> Any:
+def get_test_details(request:Request, test_no: int) -> Any:
+    payload = require_role(request, ["user", "admin"])
     test_data = get_test(test_no)
     if not test_data:
         return {"message": "Test not found"}
     return test_data
 
 @app.post("/test_score")
-def api_test_score(test_no: int, answers: list[str]) -> Any:
+def api_test_score(request:Request, test_no: int, answers: list[str], user_id: int | None = None) -> Any:
+    payload = require_role(request, ["user", "admin"])
     if not get_test(test_no):
         return {"message": "Test not found"}
     correct_ans = get_ans_list(test_no)
@@ -196,6 +209,8 @@ def api_test_score(test_no: int, answers: list[str]) -> Any:
             total += 1
         else:
             total -= 0.25
+    if "user_id" in payload:
+        save_update_test_attempt(payload["user_id"], test_no, total, answers)
     return {"total": total}
 
 # ===========================================================================================
@@ -209,3 +224,16 @@ def api_dashboard() -> Any:
 @app.get("/login")
 def api_login() -> dict[str, str]:
     return {"message": "Login"}
+
+# ===========================================================================================
+# Admin Endpoints
+# ===========================================================================================
+
+@app.get("/admin/dashboard")
+def api_admin_dashboard(request: Request) -> Any:
+    require_role(request, "admin")
+    return {"message": "Admin Dashboard"}
+
+@app.get("/admin/login")
+def api_admin_login() -> dict[str, str]:
+    return {"message": "Admin Login"}
