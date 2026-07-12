@@ -105,6 +105,20 @@ def get_a_question(id: int) -> dict[str, Any] | None:
     finally:
         conn.close()
 
+def get_questions(start_id: int = 1, end_id: int | None = None) -> list[dict[str, Any]]:
+    conn = db.connect("NISM_Mock.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
+        if end_id is None:
+            cur.execute("""SELECT * FROM questions WHERE id > ?""", (start_id,))
+        else:
+            cur.execute("""SELECT * FROM questions WHERE id > ? AND id < ?""", (start_id, end_id))
+        rows = cur.fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
+
 def get_a_question_from_test(test_no: int, question_no_in_test: int) -> dict[str, Any] | None:
     conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row

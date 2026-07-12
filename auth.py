@@ -5,6 +5,7 @@ import secrets
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, JSONResponse
+from pydantic import BaseModel
 from jose import jwt
 from datetime import datetime, timedelta
 from database import (
@@ -42,11 +43,19 @@ LOGOUT_REDIRECT_URL = {
 }
 
 # ===========================================================================================
+# Pydantic models
+# ===========================================================================================
+
+class AdminLogin(BaseModel):
+    username: str
+    password: str
+
+# ===========================================================================================
 # Helper functions
 # ===========================================================================================
 
-def create_jwt_token(payload: dict):
-    expiry = datetime.utcnow() + timedelta(minutes = ACCESS_TOKEN_AGE_MINUTES)
+def create_jwt_token(payload: dict, is_admin: bool = False):
+    expiry = datetime.utcnow() + timedelta(minutes = ADMIN_ACCESS_TOKEN_AGE_MINUTES if is_admin else ACCESS_TOKEN_AGE_MINUTES)
     payload["exp"] = expiry
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
@@ -72,6 +81,8 @@ def require_role(request: Request, role: list[str]) -> dict:
         if token_role not in role:
             raise HTTPException(status_code=403, detail="Insufficient permissions")
         
+        payload["role"] = token_role
+
         return payload
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
@@ -198,14 +209,10 @@ def google_callback(request: Request):
 # ===========================================================================================
 
 @router.post("/admin/login")
-async def admin_login(request: Request):
+async def admin_login(admin_login_request: AdminLogin):
     try:
-        data = await request.json()
-        username = data.get("username")
-        password = data.get("password")
-
-        if not username or not password:
-            raise HTTPException(status_code=401, detail="Invalid username or password")
+        username = admin_login_request.username
+        password = admin_login_request.password
 
         admin = verify_admin_credentials(username, password)
         if not admin:
@@ -214,7 +221,7 @@ async def admin_login(request: Request):
         access_token = create_jwt_token({
             "admin_id": admin["id"],
             "iat": datetime.utcnow(),
-        })
+        }, True)
 
         token = secrets.token_urlsafe(32)
         create_refresh_token(
@@ -317,7 +324,7 @@ def refresh_access_token(request: Request):
                 access_token = create_jwt_token({
                     "admin_id": admin["id"],
                     "iat": datetime.utcnow(),
-                })
+                }, True)
             else:
                 raise HTTPException(status_code=401, detail="Invalid role")
 

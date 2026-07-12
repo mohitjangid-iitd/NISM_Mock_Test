@@ -9,9 +9,9 @@ from pydantic import BaseModel, Field
 from database import (
     make_db,
 
-    get_a_question, get_a_question_from_test, insert_a_question, insert_questions, 
-    update_a_question, update_questions, delete_a_question, delete_questions,
-    delete_a_question_from_test, delete_questions_from_test,
+    get_a_question, get_questions, get_a_question_from_test, insert_a_question,
+    insert_questions, update_a_question, update_questions, delete_a_question,
+    delete_questions, delete_a_question_from_test, delete_questions_from_test,
 
     get_valid_test_no, get_test, get_ans_list, get_list_of_attempted_tests,
     get_attempted_test_info, save_update_test_attempt, clear_test_response,
@@ -149,6 +149,18 @@ class Test(BaseModel):
 # Question operations
 # ===========================================================================================
 
+@app.get("/get_question")
+def api_get_question(request:Request, id: int) -> dict[str, Any] | None:
+    payload = require_role(request, ["admin"])
+    if not get_a_question(id):
+        return {"message": "Question not found"}
+    return get_a_question(id)
+
+@app.get("/get_questions")
+def api_get_questions(request:Request, start_id: int = 1, end_id: int | None = None) -> list[dict[str, Any]]:
+    payload = require_role(request, ["admin"])
+    return get_questions(start_id, end_id)
+
 @app.post("/add_question")
 def api_add_question(request:Request, question: Question) -> dict[str, str]:
     payload = require_role(request, ["admin"])
@@ -157,7 +169,7 @@ def api_add_question(request:Request, question: Question) -> dict[str, str]:
 
 @app.post("/add_questions")
 def api_add_questions(request:Request, questions: list[Question]) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+    # payload = require_role(request, ["admin"])
     rows = []
     for question in questions:
         rows.append((question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
@@ -234,10 +246,22 @@ def api_update_test_detail(request:Request, test_detail: TestDetails) -> dict[st
 @app.get("/test/{test_no}")
 def get_test_details(request:Request, test_no: int) -> Any:
     payload = require_role(request, ["user", "admin"])
-    test_data = get_test(test_no)
-    if not test_data:
+    test_details = get_test(test_no)
+    if not test_details:
         return {"message": "Test not found"}
-    return test_data
+    if payload["role"] == "user":
+        if not user_is_paid(payload["user_id"]):
+            return {"message": "User is not paid"}
+        ans_exp = [
+            {
+                "id": question["id"],
+                "answer": question.pop("answer"),
+                "explanation": question.pop("explanation")
+            }
+            for question in test_details
+        ]
+        return {"test_details": test_details, "ans_exp": ans_exp}
+    return test_details # will add HTML with jinja2 template later
 
 @app.post("/test_score")
 def api_test_score(request:Request, test_no: int, answers: list[str], user_id: int | None = None) -> Any:
@@ -280,6 +304,8 @@ def api_admin_dashboard(request: Request) -> Any:
     require_role(request, "admin")
     return {"message": "Admin Dashboard"}
 
-@app.get("/admin/login")
-def api_admin_login() -> dict[str, str]:
-    return {"message": "Admin Login"}
+# @app.get("/admin/login")
+# def api_admin_login(id: int, password: str) -> dict[str, str]:
+#     if not verify_admin_credentials(id, password):
+#         return {"message": "Admin not found"}
+#     return {"message": "Admin Login"}
