@@ -40,6 +40,15 @@ def _run_daily_expiry():
             print(f"🗑️  Failed: {e}")
         time.sleep(86400)
 
+def _run_daily_token_cleanup():
+    while True:
+        try:
+            clear_outdated_refresh_token()
+            print("🗑️  Expired refresh tokens cleared")
+        except Exception as e:
+            print(f"🗑️  Token cleanup failed: {e}")
+        time.sleep(86400)
+
 async def periodic_backup_loop():
     while True:
         await asyncio.sleep(600)
@@ -57,6 +66,9 @@ async def lifespan(app: FastAPI):
     make_db()
     t = threading.Thread(target=_run_daily_expiry, daemon=True)
     t.start()
+
+    t2 = threading.Thread(target=_run_daily_token_cleanup, daemon=True)
+    t2.start()
 
     backup_task = None
     if IS_PROD:
