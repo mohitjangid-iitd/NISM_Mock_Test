@@ -23,7 +23,8 @@ from database import (
     get_admin_by_id
 )
 from auth import router as auth_router, require_role
-
+from r2_storage import backup_db, restore_db, IS_PROD
+from db_state import db_state
 
 # ===========================================================================================
 # Lifespan
@@ -38,12 +39,34 @@ def _run_daily_expiry():
             print(f"🗑️  Failed: {e}")
         time.sleep(86400)
 
+async def periodic_backup_loop():
+    while True:
+        await asyncio.sleep(600)
+        if db_state.is_dirty():
+            try:
+                backup_db()
+                db_state.clear_dirty()
+            except Exception as e:
+                print(f"Backup failed, will retry next cycle: {e}")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    restore_db()
+
     make_db()
     t = threading.Thread(target=_run_daily_expiry, daemon=True)
     t.start()
+
+    backup_task = None
+    if IS_PROD:
+        backup_task = asyncio.create_task(periodic_backup_loop())
+
     yield
+
+    if IS_PROD and db_state.is_dirty():
+        backup_db()
+    if backup_task:
+        backup_task.cancel()
 
 app = FastAPI(lifespan = lifespan)
 app.include_router(auth_router, tags=["auth"])

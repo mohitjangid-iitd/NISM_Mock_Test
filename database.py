@@ -3,9 +3,10 @@ import bcrypt
 import json
 import datetime
 from typing import Any
+from db_state import db_state
 
 def make_db():
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
 
@@ -94,7 +95,7 @@ def make_db():
 # ===========================================================================================
 
 def get_a_question(id: int) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -105,7 +106,7 @@ def get_a_question(id: int) -> dict[str, Any] | None:
         conn.close()
 
 def get_a_question_from_test(test_no: int, question_no_in_test: int) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -116,7 +117,7 @@ def get_a_question_from_test(test_no: int, question_no_in_test: int) -> dict[str
         conn.close()
 
 def insert_a_question(question: str, option_A: str, option_B: str, option_C: str, option_D: str, answer: str, explanation: str, chapter: int, test_no: int | None = None, question_no_in_test: int | None = None):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute("""INSERT INTO questions
@@ -124,11 +125,12 @@ def insert_a_question(question: str, option_A: str, option_B: str, option_C: str
         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (question, option_A, option_B, option_C, option_D, answer, explanation, chapter, test_no, question_no_in_test))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def insert_questions(rows: list[tuple]):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.executemany("""INSERT INTO questions
@@ -136,6 +138,7 @@ def insert_questions(rows: list[tuple]):
         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, rows)
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
@@ -151,11 +154,12 @@ def update_a_question(id: int, field: dict):
         WHERE id = ?
     """
 
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(query, (*field.values(), id))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
@@ -181,47 +185,52 @@ def update_questions(rows: list[dict]):
     values = [tuple(row.values()) + (id,)
               for row, id in zip(rows, ids)]
     
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.executemany(query, values)
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def delete_a_question(id: int):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute("""DELETE FROM questions WHERE id = ?""", (id,))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def delete_questions(ids: list[int]):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.executemany("""DELETE FROM questions WHERE id = ?""", [(id,) for id in ids])
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def delete_a_question_from_test(test_no: int, question_no_in_test: int):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute("""DELETE FROM questions WHERE test_no = ? AND question_no_in_test = ?""", (test_no, question_no_in_test))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.executemany("""DELETE FROM questions WHERE test_no = ? AND question_no_in_test = ?""", [(test_no, q) for q in question_no_in_test])
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
@@ -230,7 +239,7 @@ def delete_questions_from_test(test_no: int, question_no_in_test: list[int]):
 # ===========================================================================================
 
 def get_valid_test_no() -> list[int]:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -242,7 +251,7 @@ def get_valid_test_no() -> list[int]:
         conn.close()
 
 def get_test(test_no: int) -> list[dict[str, Any]] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -253,7 +262,7 @@ def get_test(test_no: int) -> list[dict[str, Any]] | None:
         conn.close()
 
 def get_ans_list(test_no: int) -> list[str] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute("""SELECT answer FROM questions WHERE test_no = ? ORDER BY question_no_in_test""", (test_no,))
@@ -263,7 +272,7 @@ def get_ans_list(test_no: int) -> list[str] | None:
         conn.close()
 
 def get_list_of_attempted_tests(user_id: int) -> list[int] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -274,7 +283,7 @@ def get_list_of_attempted_tests(user_id: int) -> list[int] | None:
         conn.close()
 
 def get_attempted_test_info(user_id: int, test_no: int) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -293,7 +302,7 @@ def get_attempted_test_info(user_id: int, test_no: int) -> dict[str, Any] | None
         conn.close()
 
 def save_test_attempt(user_id: int, test_no: int, score: int, answer_submitted: list[str]):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -302,11 +311,12 @@ def save_test_attempt(user_id: int, test_no: int, score: int, answer_submitted: 
             VALUES(?, ?, ?, ?, CURRENT_TIMESTAMP)
             """, (user_id, test_no, score, json.dumps(answer_submitted)))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def update_test_attempt(user_id: int, test_no: int, score: int, answer_submitted: list[str]):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -319,6 +329,7 @@ def update_test_attempt(user_id: int, test_no: int, score: int, answer_submitted
             WHERE user_id = ? AND test_no = ?
             """, (score, json.dumps(answer_submitted), user_id, test_no))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
@@ -330,7 +341,7 @@ def save_update_test_attempt(user_id: int, test_no: int, score: int, answer_subm
         save_test_attempt(user_id, test_no, score, answer_submitted)
 
 def clear_test_response(user_id: int, test_no: int):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -338,6 +349,7 @@ def clear_test_response(user_id: int, test_no: int):
             DELETE FROM test_attempts WHERE user_id = ? AND test_no = ?
             """, (user_id, test_no))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
@@ -346,7 +358,7 @@ def clear_test_response(user_id: int, test_no: int):
 # ===========================================================================================
 
 def get_user_by_id(user_id: int) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -360,7 +372,7 @@ def get_user_by_id(user_id: int) -> dict[str, Any] | None:
         conn.close()
 
 def fetch_or_create_user(google_id: str, name: str | None = None, email: str | None = None, profile_picture_url: str | None = None) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -374,6 +386,7 @@ def fetch_or_create_user(google_id: str, name: str | None = None, email: str | N
                     profile_picture_url = excluded.profile_picture_url
             """, (google_id, name, email, profile_picture_url))
         conn.commit()
+        db_state.mark_dirty()
         cur.execute(
             """
             SELECT * FROM user WHERE google_id = ?
@@ -384,7 +397,7 @@ def fetch_or_create_user(google_id: str, name: str | None = None, email: str | N
         conn.close()
 
 def get_user_by_google_id(google_id: str) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -398,7 +411,7 @@ def get_user_by_google_id(google_id: str) -> dict[str, Any] | None:
         conn.close()
 
 def user_is_paid(user_id: int) -> bool:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -411,7 +424,7 @@ def user_is_paid(user_id: int) -> bool:
         conn.close()
 
 def update_user_is_paid(user_id: int, is_paid: int):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -419,6 +432,7 @@ def update_user_is_paid(user_id: int, is_paid: int):
             UPDATE user SET is_paid = ? WHERE id = ?
             """, (is_paid, user_id))
         conn.commit()
+        db_state.mark_dirty()
         if user_is_paid(user_id):
             cur.execute(
                 """
@@ -428,11 +442,12 @@ def update_user_is_paid(user_id: int, is_paid: int):
                 WHERE id = ?
                 """, (user_id,))
             conn.commit()
+            db_state.mark_dirty()
     finally:
         conn.close()
 
 def check_subscription_validity(user_id: int) -> bool:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -447,7 +462,7 @@ def check_subscription_validity(user_id: int) -> bool:
         conn.close()
 
 def delete_expired_subscriptions() -> int:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -456,6 +471,8 @@ def delete_expired_subscriptions() -> int:
             """
         )
         conn.commit()
+        if cur.rowcount > 0:
+            db_state.mark_dirty()
         return cur.rowcount
     finally:
         conn.close()
@@ -465,7 +482,7 @@ def delete_expired_subscriptions() -> int:
 # ===========================================================================================
 
 def create_refresh_token(token: str, duration: int, role: str, user_id: int | None = None, admin_id: int | None = None):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -476,11 +493,12 @@ def create_refresh_token(token: str, duration: int, role: str, user_id: int | No
             (user_id, admin_id, role, token, f"+{duration}")
         )
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def get_refresh_token(token: str) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -494,7 +512,7 @@ def get_refresh_token(token: str) -> dict[str, Any] | None:
         conn.close()
 
 def delete_refresh_token(token: str):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -502,11 +520,12 @@ def delete_refresh_token(token: str):
             DELETE FROM refresh_token WHERE token = ?
             """, (token,))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def delete_refresh_token_by_user_id(user_id: int):
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -514,11 +533,12 @@ def delete_refresh_token_by_user_id(user_id: int):
             DELETE FROM refresh_token WHERE user_id = ?
             """, (user_id,))
         conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 
 def clear_outdated_refresh_token():
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     try:
         cur = conn.cursor()
         cur.execute(
@@ -527,6 +547,8 @@ def clear_outdated_refresh_token():
             """
         )
         conn.commit()
+        if cur.rowcount > 0:
+            db_state.mark_dirty()
     finally:
         conn.close()
 
@@ -535,7 +557,7 @@ def clear_outdated_refresh_token():
 # ===========================================================================================
 
 def get_admin_by_id(admin_id: int) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
@@ -549,7 +571,7 @@ def get_admin_by_id(admin_id: int) -> dict[str, Any] | None:
         conn.close()
 
 def verify_admin_credentials(username: str, password: str) -> dict[str, Any] | None:
-    conn = db.connect("NISM_Moke.db")
+    conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
