@@ -22,6 +22,7 @@ load_dotenv()
 
 router = APIRouter()
 
+IS_PROD = os.getenv("IS_PROD", "false").strip().lower() == "true"
 CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
 CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET")
 SECRET_KEY = os.environ.get("SECRET_KEY")
@@ -169,7 +170,7 @@ def google_callback(request: Request):
         key="access_token",
         value=access_token,
         httponly=True,
-        secure=True,
+        secure=IS_PROD,
         samesite="lax",
         max_age=60*ACCESS_TOKEN_AGE_MINUTES
     )
@@ -177,7 +178,7 @@ def google_callback(request: Request):
         key="refresh_token",
         value=token,
         httponly=True,
-        secure=True,
+        secure=IS_PROD,
         samesite="lax",
         max_age=60*60*24*REFRESH_TOKEN_AGE_DAYS
     )
@@ -185,7 +186,7 @@ def google_callback(request: Request):
         key="role",
         value="user",
         httponly=False,
-        secure=True,
+        secure=IS_PROD,
         samesite="lax",
         max_age=60*60*24*REFRESH_TOKEN_AGE_DAYS
     )
@@ -228,7 +229,7 @@ async def admin_login(request: Request):
             key="access_token",
             value=access_token,
             httponly=True,
-            secure=True,
+            secure=IS_PROD,
             samesite="lax",
             max_age=60*ADMIN_ACCESS_TOKEN_AGE_MINUTES
         )
@@ -236,7 +237,7 @@ async def admin_login(request: Request):
             key="refresh_token",
             value=token,
             httponly=True,
-            secure=True,
+            secure=IS_PROD,
             samesite="lax",
             max_age=60*60*24*ADMIN_REFRESH_TOKEN_AGE_DAYS
         )
@@ -244,7 +245,7 @@ async def admin_login(request: Request):
             key="role",
             value="admin",
             httponly=False,
-            secure=True,
+            secure=IS_PROD,
             samesite="lax",
             max_age=60*60*24*ADMIN_REFRESH_TOKEN_AGE_DAYS
         )
@@ -271,7 +272,7 @@ def logout(request: Request):
         if not DOMAIN_BASE:
             raise HTTPException(status_code=500, detail="Domain base not configured")
         delete_refresh_token(token)
-        response = RedirectResponse(url=f"{DOMAIN_BASE}/{LOGOUT_REDIRECT_URL[token_info['role']]}")
+        response = RedirectResponse(url=f"{DOMAIN_BASE}{LOGOUT_REDIRECT_URL[token_info['role']]}")
         response.delete_cookie("access_token")
         response.delete_cookie("refresh_token")
         response.delete_cookie("role")
@@ -321,11 +322,14 @@ def refresh_access_token(request: Request):
                 raise HTTPException(status_code=401, detail="Invalid role")
 
         response = JSONResponse(content={"status": "ok"})
+        role_max_age = 60*60*24*(
+            ADMIN_REFRESH_TOKEN_AGE_DAYS if token_info["role"] == "admin" else REFRESH_TOKEN_AGE_DAYS
+        )
         response.set_cookie(
             key="access_token",
             value=access_token,
             httponly=True,
-            secure=True,
+            secure=IS_PROD,
             samesite="lax",
             max_age=60*ACCESS_TOKEN_AGE_MINUTES
         )
@@ -333,9 +337,9 @@ def refresh_access_token(request: Request):
             key="role",
             value=token_info["role"],
             httponly=False,
-            secure=True,
+            secure=IS_PROD,
             samesite="lax",
-            max_age=60*ADMIN_ACCESS_TOKEN_AGE_MINUTES
+            max_age=role_max_age
         )
         return response
     except HTTPException:
