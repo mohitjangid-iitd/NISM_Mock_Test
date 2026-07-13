@@ -145,31 +145,34 @@ class Test(BaseModel):
     test_name : str
     questions : list[Question]
 
+class TestSubmission(BaseModel):
+    answers: list[str | None]
+
 # ===========================================================================================
 # Question operations
 # ===========================================================================================
 
 @app.get("/get_question")
-def api_get_question(request:Request, id: int) -> dict[str, Any] | None:
-    payload = require_role(request, ["admin"])
+def api_get_question(request:Request, response: Response, id: int) -> dict[str, Any] | None:
+    payload = require_role(request, ["admin"], response=response)
     if not get_a_question(id):
         return {"message": "Question not found"}
     return get_a_question(id)
 
 @app.get("/get_questions")
-def api_get_questions(request:Request, start_id: int = 1, end_id: int | None = None) -> list[dict[str, Any]]:
-    payload = require_role(request, ["admin"])
+def api_get_questions(request:Request, response: Response, start_id: int = 1, end_id: int | None = None) -> list[dict[str, Any]]:
+    payload = require_role(request, ["admin"], response=response)
     return get_questions(start_id, end_id)
 
 @app.post("/add_question")
-def api_add_question(request:Request, question: Question) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_add_question(request:Request, response: Response, question: Question) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     insert_a_question(question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test)
     return {"message": "Question added successfully"}
 
 @app.post("/add_questions")
-def api_add_questions(request:Request, questions: list[Question]) -> dict[str, str]:
-    # payload = require_role(request, ["admin"])
+def api_add_questions(request:Request, response: Response, questions: list[Question]) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     rows = []
     for question in questions:
         rows.append((question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
@@ -177,8 +180,8 @@ def api_add_questions(request:Request, questions: list[Question]) -> dict[str, s
     return {"message": f"{len(rows)} Questions added successfully"}
 
 @app.patch("/update_question")
-def api_update_question(request:Request, question: QuestionPatch) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_update_question(request:Request, response: Response, question: QuestionPatch) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     data = question.model_dump(exclude={"id"}, exclude_none=True)
     if not data:
         return {"message": "No fields to update"}
@@ -186,23 +189,23 @@ def api_update_question(request:Request, question: QuestionPatch) -> dict[str, s
     return {"message": "Question updated successfully"}
 
 @app.patch("/update_questions")
-def api_update_questions(request:Request, questions: list[QuestionPatch]) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_update_questions(request:Request, response: Response, questions: list[QuestionPatch]) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     rows = [q.model_dump(exclude_none=True) for q in questions]
     update_questions(rows)
     return {"message": "Questions updated successfully"}
 
 @app.delete("/delete_question")
-def api_delete_question(request:Request, id: int) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_delete_question(request:Request, response: Response, id: int) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     if not get_a_question(id):
         return {"message": "Question not found"}
     delete_a_question(id)
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions")
-def api_delete_questions(request:Request, ids: list[int]) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_delete_questions(request:Request, response: Response, ids: list[int]) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     questions = [id for id in ids if get_a_question(id) is not None]
     if not questions:
         return {"message": "No Questions Found"}
@@ -210,8 +213,8 @@ def api_delete_questions(request:Request, ids: list[int]) -> dict[str, str]:
     return {"message": f"{len(questions)} Questions deleted successfully"}
 
 @app.delete("/delete_a_question_from_test")
-def api_delete_a_question_from_test(request:Request, test_no: int, question_no_in_test: int) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_delete_a_question_from_test(request:Request, response: Response, test_no: int, question_no_in_test: int) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     if not get_test(test_no):
         return {"message": "Test not found"}
     if not get_a_question_from_test(test_no, question_no_in_test):
@@ -220,8 +223,8 @@ def api_delete_a_question_from_test(request:Request, test_no: int, question_no_i
     return {"message": "Question deleted successfully"}
 
 @app.delete("/delete_questions_from_test")
-def api_delete_questions_from_test(request:Request, test_no: int, question_no_in_test: list[int]) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_delete_questions_from_test(request:Request, response: Response, test_no: int, question_no_in_test: list[int]) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     if not get_test(test_no):
         return {"message": "Test not found"}
     questions = [q for q in question_no_in_test if get_a_question_from_test(test_no, q) is not None]
@@ -231,8 +234,8 @@ def api_delete_questions_from_test(request:Request, test_no: int, question_no_in
     return {"message": f"{len(questions)} Questions deleted successfully"}
 
 @app.patch("/update_test_detail")
-def api_update_test_detail(request:Request, test_detail: TestDetails) -> dict[str, str]:
-    payload = require_role(request, ["admin"])
+def api_update_test_detail(request:Request, response: Response, test_detail: TestDetails) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
     data = test_detail.model_dump(exclude={"id"}, exclude_none=True)
     if not data:
         return {"message": "No fields to update"}
@@ -244,51 +247,72 @@ def api_update_test_detail(request:Request, test_detail: TestDetails) -> dict[st
 # ===========================================================================================
 
 @app.get("/test/{test_no}")
-def get_test_details(request:Request, test_no: int) -> Any:
-    payload = require_role(request, ["user", "admin"])
+def get_test_details(request: Request, response: Response, test_no: int) -> Any:
+    payload = require_role(request, ["user", "admin"], response=response)
     test_details = get_test(test_no)
     if not test_details:
-        return {"message": "Test not found"}
+        raise HTTPException(status_code=404, detail="Test not found")
+
     if payload["role"] == "user":
         if not user_is_paid(payload["user_id"]):
-            return {"message": "User is not paid"}
-        ans_exp = [
-            {
-                "id": question["id"],
-                "answer": question.pop("answer"),
-                "explanation": question.pop("explanation")
-            }
-            for question in test_details
-        ]
-        return {"test_details": test_details, "ans_exp": ans_exp}
-    return test_details # will add HTML with jinja2 template later
+            raise HTTPException(status_code=402, detail="Subscription required")
 
-@app.post("/test_score")
-def api_test_score(request:Request, test_no: int, answers: list[str], user_id: int | None = None) -> Any:
-    payload = require_role(request, ["user", "admin"])
-    if not get_test(test_no):
-        return {"message": "Test not found"}
-    correct_ans = get_ans_list(test_no)
-    if not correct_ans:
-        return {"message": "Test ID Invalid"}
-    total = 0
-    for i in range(len(correct_ans)):
-        if not answers[i]:
-            pass
-        elif answers[i] == correct_ans[i]:
-            total += 1
+        for question in test_details:
+            question.pop("answer", None)
+            question.pop("explanation", None)
+
+    return {"test_details": test_details}
+
+@app.post("/test/{test_no}/submit")
+def submit_test(request: Request, response: Response, test_no: int, answers: list[str | None]) -> Any:
+    payload = require_role(request, ["user"], response=response)
+
+    if not user_is_paid(payload["user_id"]):
+        raise HTTPException(status_code=402, detail="Subscription required")
+
+    test_details = get_test(test_no)
+    if not test_details:
+        raise HTTPException(status_code=404, detail="Test not found")
+
+    if len(answers) != len(test_details):
+        raise HTTPException(status_code=400, detail="Answer count doesn't match question count")
+
+    score = 0.0
+    for question, submitted in zip(test_details, answers):
+        if not submitted:
+            continue
+        elif submitted == question["answer"]:
+            score += 1
         else:
-            total -= 0.25
-    if "user_id" in payload:
-        save_update_test_attempt(payload["user_id"], test_no, total, answers)
-    return {"total": total}
+            score -= 0.25
+
+    save_update_test_attempt(payload["user_id"], test_no, score, answers)
+    return {"total": score}
+
+@app.get("/test/{test_no}/result")
+def get_test_result(request: Request, response: Response, test_no: int) -> Any:
+    payload = require_role(request, ["user", "admin"], response=response)
+
+    attempt = get_test_attempt(payload.get("user_id"), test_no) if payload["role"] == "user" else None
+    if payload["role"] == "user" and not attempt:
+        raise HTTPException(status_code=403, detail="Test not yet submitted")
+
+    test_details = get_test(test_no)
+    if not test_details:
+        raise HTTPException(status_code=404, detail="Test not found")
+
+    return {
+        "test_details": test_details,
+        "attempt": attempt
+    }
 
 # ===========================================================================================
 # Endpoints
 # ===========================================================================================
 
 @app.get("/dashboard")
-def api_dashboard() -> Any:
+def api_dashboard(request: Request, response: Response) -> Any:
+    payload = require_role(request, ["user"], response=response)
     return {"message": "Dashboard"}
 
 @app.get("/login")
@@ -299,10 +323,10 @@ def api_login() -> dict[str, str]:
 # Admin Endpoints
 # ===========================================================================================
 
-@app.get("/admin/dashboard")
-def api_admin_dashboard(request: Request) -> Any:
-    require_role(request, "admin")
-    return {"message": "Admin Dashboard"}
+@app.get("/admin/panel")
+def api_admin_panel(request: Request, response: Response) -> Any:
+    payload = require_role(request, ["admin"], response=response)
+    return {"message": "Admin Panel"}
 
 # @app.get("/admin/login")
 # def api_admin_login(id: int, password: str) -> dict[str, str]:
