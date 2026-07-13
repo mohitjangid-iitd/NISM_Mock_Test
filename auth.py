@@ -257,7 +257,10 @@ def google_callback(request: Request):
         "is_paid": user["is_paid"]
     })
 
-    # Creating refresh token
+    # Delete all old refresh token for the user
+    delete_refresh_token_by_user_id(user["id"])
+
+    # Creating new refresh token
     token = secrets.token_urlsafe(32)
     create_refresh_token(
         token=token,
