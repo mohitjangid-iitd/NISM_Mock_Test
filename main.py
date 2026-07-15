@@ -1,3 +1,34 @@
+"""
+main.py — Core API Entrypoint
+
+Home & General:
+GET     /                      — Hello World
+
+Question Operations (Admin only):
+GET     /get_question          — Get single question by ID
+GET     /get_questions         — Get multiple questions (range)
+POST    /add_question          — Add a single question
+POST    /add_questions         — Bulk add questions
+PATCH   /update_question       — Partial update a question
+PATCH   /update_questions      — Bulk update questions
+DELETE  /delete_question       — Delete a question
+DELETE  /delete_questions      — Bulk delete questions
+
+Test & Attempt Operations:
+GET     /test/{test_no}        — Get test questions (strips answers/explanations for users)
+POST    /test/{test_no}/submit — Submit answers & save score
+GET     /test/{test_no}/result — Get test questions + attempt submission details
+PATCH   /update_test_detail    — Admin endpoint to update question's test details
+
+General & Panels:
+GET     /dashboard             — User Dashboard panel placeholder
+GET     /login                 — Login redirect/page placeholder
+GET     /user/{user_id}        — Get user details
+
+Admin Operations:
+GET     /get_all_users         — Get all users
+GET     /admin/panel           — Admin Panel page placeholder
+"""
 import time
 import threading
 import asyncio
@@ -16,13 +47,14 @@ from database import (
     get_valid_test_no, get_test, get_ans_list, get_list_of_attempted_tests,
     get_attempted_test_info, save_update_test_attempt, clear_test_response,
     
-    get_user_by_id, get_user_by_google_id, user_is_paid, update_user_is_paid,
-    check_subscription_validity, delete_expired_subscriptions,
+    get_all_users, get_user_by_id, get_user_by_google_id, user_is_paid,
+    update_user_is_paid, check_subscription_validity, delete_expired_subscriptions,
 
     clear_outdated_refresh_token,
 
     get_admin_by_id
 )
+from rate_limiter import setup_rate_limiter, limiter
 from auth import router as auth_router, require_role
 from r2_storage import backup_db, restore_db, IS_PROD
 from db_state import db_state
@@ -82,6 +114,7 @@ async def lifespan(app: FastAPI):
         backup_task.cancel()
 
 app = FastAPI(lifespan = lifespan)
+setup_rate_limiter(app)
 app.include_router(auth_router, tags=["auth"])
 
 # ===========================================================================================
@@ -89,7 +122,7 @@ app.include_router(auth_router, tags=["auth"])
 # ===========================================================================================
 
 @app.get("/")
-def read_root() -> dict[str, str]:
+def read_root(request: Request) -> dict[str, str]:
     return {"message": "Hello World"}
 
 # ===========================================================================================
@@ -316,11 +349,18 @@ def api_dashboard(request: Request, response: Response) -> Any:
     return {"message": "Dashboard"}
 
 @app.get("/login")
-def api_login() -> dict[str, str]:
+def api_login(request: Request) -> dict[str, str]:
     return {"message": "Login"}
 
+@app.get("/user/{user_id}")
+def api_user_details(request: Request, response: Response, user_id: int) -> dict[str, Any] | None:
+    payload = require_role(request, ["user", "admin"], response=response)
+    if payload["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="You are not authorized to view this user")
+    return get_user_by_id(user_id)
+
 # ===========================================================================================
-# Admin Endpoints
+# Admin routes
 # ===========================================================================================
 
 @app.get("/admin/panel")
@@ -333,3 +373,8 @@ def api_admin_panel(request: Request, response: Response) -> Any:
 #     if not verify_admin_credentials(id, password):
 #         return {"message": "Admin not found"}
 #     return {"message": "Admin Login"}
+
+@app.get("/get_all_users")
+def api_get_all_users(request: Request, response: Response) -> Any:
+    payload = require_role(request, ["admin"], response=response)
+    return {"users": get_all_users()}

@@ -1,7 +1,17 @@
+"""
+auth.py — Authentication Router (Google OAuth & Admin Login)
+
+GET     /auth/google           — Redirects to Google login
+GET     /auth/google/callback  — OAuth Callback handler (signs in user, sets cookies)
+POST    /admin/login           — Admin credentials sign-in
+DELETE  /auth/logout           — Clears auth cookies & deletes refresh token
+POST    /auth/refresh          — Rotates/generates a new access token using refresh token
+"""
 import os
 import urllib.parse
 import requests
 import secrets
+from rate_limiter import limiter
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse, JSONResponse
@@ -186,7 +196,7 @@ def require_role(request: Request, role: list[str], response: Response = None) -
 # ===========================================================================================
 
 @router.get("/auth/google")
-async def google_auth():
+async def google_auth(request: Request):
     """Redirects to Google for authentication."""
     if not CLIENT_ID:
         raise HTTPException(status_code=500, detail="Google OAuth not configured")
@@ -279,7 +289,8 @@ def google_callback(request: Request):
 # ===========================================================================================
 
 @router.post("/admin/login")
-async def admin_login(admin_login_request: AdminLogin):
+@limiter.limit("6/minute")
+async def admin_login(request: Request, admin_login_request: AdminLogin):
     try:
         username = admin_login_request.username
         password = admin_login_request.password

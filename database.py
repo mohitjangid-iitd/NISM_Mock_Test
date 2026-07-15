@@ -1,3 +1,13 @@
+"""
+database.py — Database Initialization and CRUD operations
+
+Tables:
+- questions       : Store mock test questions with options, answers and explanations.
+- admin           : Admin user credentials (hashed passwords) for back-office tasks.
+- user            : User profile data managed via Google OAuth.
+- test_attempts   : Historical mock test submission scores and submitted answers.
+- refresh_token   : User & Admin active session refresh tokens.
+"""
 import sqlite3 as db
 import bcrypt
 import json
@@ -370,6 +380,17 @@ def clear_test_response(user_id: int, test_no: int):
 # ===========================================================================================
 # User operations
 # ===========================================================================================
+
+def get_all_users() -> list[dict[str, Any]] | None:
+    conn = db.connect("NISM_Mock.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM user")
+        rows = cur.fetchall()
+        return [dict(row) for row in rows] if rows else None
+    finally:
+        conn.close()
 
 def get_user_by_id(user_id: int) -> dict[str, Any] | None:
     conn = db.connect("NISM_Mock.db")
