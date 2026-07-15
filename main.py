@@ -1,7 +1,7 @@
 import time
 import threading
 import asyncio
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from contextlib import asynccontextmanager
 from typing import Any
@@ -175,7 +175,7 @@ def api_add_questions(request:Request, response: Response, questions: list[Quest
     payload = require_role(request, ["admin"], response=response)
     rows = []
     for question in questions:
-        rows.append((question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no, question.question_no_in_test))
+        rows.append((question.question, question.option_A, question.option_B, question.option_C, question.option_D, question.answer, question.explanation, question.chapter, question.test_no or None, question.question_no_in_test or None))
     insert_questions(rows)
     return {"message": f"{len(rows)} Questions added successfully"}
 
@@ -293,7 +293,7 @@ def submit_test(request: Request, response: Response, test_no: int, answers: lis
 def get_test_result(request: Request, response: Response, test_no: int) -> Any:
     payload = require_role(request, ["user", "admin"], response=response)
 
-    attempt = get_test_attempt(payload.get("user_id"), test_no) if payload["role"] == "user" else None
+    attempt = get_attempted_test_info(payload.get("user_id"), test_no) if payload["role"] == "user" else None
     if payload["role"] == "user" and not attempt:
         raise HTTPException(status_code=403, detail="Test not yet submitted")
 

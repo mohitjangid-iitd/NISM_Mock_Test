@@ -348,7 +348,7 @@ def update_test_attempt(user_id: int, test_no: int, score: int, answer_submitted
         conn.close()
 
 def save_update_test_attempt(user_id: int, test_no: int, score: int, answer_submitted: list[str]):
-    test = get_test_attempt(user_id, test_no)
+    test = get_attempted_test_info(user_id, test_no)
     if test:
         update_test_attempt(user_id, test_no, score, answer_submitted)
     else:
