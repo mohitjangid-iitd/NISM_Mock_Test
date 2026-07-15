@@ -312,7 +312,7 @@ async def admin_login(request: Request, admin_login_request: AdminLogin):
             admin_id=admin["id"]
         )
 
-        response = RedirectResponse(url="/admin")
+        response = JSONResponse(content={"status": "ok"})
         _set_auth_cookies(response, access_token=access_token, role="admin", refresh_token=token)
         return response
     except HTTPException:

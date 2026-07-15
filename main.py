@@ -59,6 +59,9 @@ from auth import router as auth_router, require_role
 from r2_storage import backup_db, restore_db, IS_PROD
 from db_state import db_state
 
+from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
+
 # ===========================================================================================
 # Lifespan
 # ===========================================================================================
@@ -117,6 +120,9 @@ app = FastAPI(lifespan = lifespan)
 setup_rate_limiter(app)
 app.include_router(auth_router, tags=["auth"])
 
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
+
 # ===========================================================================================
 # Home
 # ===========================================================================================
@@ -172,14 +178,6 @@ class TestDetails(BaseModel):
     id : int
     test_no : int | None = None
     question_no_in_test : int | None = None
-
-class Test(BaseModel):
-    test_id : int
-    test_name : str
-    questions : list[Question]
-
-class TestSubmission(BaseModel):
-    answers: list[str | None]
 
 # ===========================================================================================
 # Question operations
@@ -344,13 +342,13 @@ def get_test_result(request: Request, response: Response, test_no: int) -> Any:
 # ===========================================================================================
 
 @app.get("/dashboard")
-def api_dashboard(request: Request, response: Response) -> Any:
+def dashboard(request: Request, response: Response) -> Any:
     payload = require_role(request, ["user"], response=response)
     return {"message": "Dashboard"}
 
 @app.get("/login")
-def api_login(request: Request) -> dict[str, str]:
-    return {"message": "Login"}
+def login(request: Request):
+    return templates.TemplateResponse(request=request, name="login.html")
 
 @app.get("/user/{user_id}")
 def api_user_details(request: Request, response: Response, user_id: int) -> dict[str, Any] | None:
@@ -363,16 +361,14 @@ def api_user_details(request: Request, response: Response, user_id: int) -> dict
 # Admin routes
 # ===========================================================================================
 
+@app.get("/admin/login")
+def admin_login_page(request: Request):
+    return templates.TemplateResponse(request=request, name="admin_login.html")
+
 @app.get("/admin/panel")
-def api_admin_panel(request: Request, response: Response) -> Any:
+def admin_panel(request: Request, response: Response) -> Any:
     payload = require_role(request, ["admin"], response=response)
     return {"message": "Admin Panel"}
-
-# @app.get("/admin/login")
-# def api_admin_login(id: int, password: str) -> dict[str, str]:
-#     if not verify_admin_credentials(id, password):
-#         return {"message": "Admin not found"}
-#     return {"message": "Admin Login"}
 
 @app.get("/get_all_users")
 def api_get_all_users(request: Request, response: Response) -> Any:

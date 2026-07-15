@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — NISM Mock Test</title>
+  <link rel="stylesheet" href="/static/css/auth.css" />
+</head>
+<body>
+  <div class="card">
+    <div class="brand">NISM Mock Test — Admin</div>
+    <h1>Admin Login</h1>
+
+    <div id="error-box" class="error-msg"></div>
+
+    <!-- No <form> tag by design: we submit via fetch() in admin_login.js
+         so we control the JSON body and redirect ourselves. -->
+    <div class="field">
+      <label for="username">Username</label>
+      <input type="text" id="username" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" autocomplete="current-password" />
+    </div>
+    <button type="button" id="login-btn">Log in</button>
+  </div>
+
+  <script src="/static/js/admin_login.js"></script>
+</body>
+</html>
