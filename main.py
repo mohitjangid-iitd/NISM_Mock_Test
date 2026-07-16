@@ -29,6 +29,7 @@ Admin Operations:
 GET     /get_all_users         — Get all users
 GET     /admin                 — Admin Panel page placeholder
 """
+import os
 import time
 import threading
 import asyncio
@@ -117,12 +118,20 @@ async def lifespan(app: FastAPI):
     if backup_task:
         backup_task.cancel()
 
+def static_v(path: str) -> str:
+    full_path = os.path.join("static", path)
+    if os.path.exists(full_path):
+        return str(int(os.path.getmtime(full_path)))
+    return "1"
+
 app = FastAPI(lifespan = lifespan)
 setup_rate_limiter(app)
 app.include_router(auth_router, tags=["auth"])
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
+
+templates.env.globals["static_v"] = static_v
 
 # ===========================================================================================
 # Home

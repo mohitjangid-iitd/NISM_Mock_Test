@@ -13,7 +13,11 @@ function clearError() {
   errorBox.classList.remove("show");
 }
 
-async function handleLogin() {
+const loginForm = document.getElementById("login-form");
+const togglePasswordBtn = document.getElementById("toggle-password");
+
+async function handleLogin(e) {
+  if (e) e.preventDefault();
   clearError();
 
   const username = usernameInput.value.trim();
@@ -28,9 +32,6 @@ async function handleLogin() {
   loginBtn.textContent = "Logging in...";
 
   try {
-    // credentials: "include" is required so the browser accepts and stores
-    // the Set-Cookie headers (access_token, refresh_token, role) that
-    // _set_auth_cookies() sends back on success.
     const res = await fetch("/admin/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -39,14 +40,10 @@ async function handleLogin() {
     });
 
     if (res.ok) {
-      // NOTE: this expects the backend's /admin/login to return a plain
-      // JSONResponse({"status": "ok"}) on success, not a RedirectResponse.
-      // See the fix discussed separately for auth.py.
       window.location.replace("/admin");
       return;
     }
 
-    // FastAPI's HTTPException body looks like: {"detail": "..."}
     const data = await res.json().catch(() => ({}));
     showError(data.detail || "Login failed. Please try again.");
   } catch (err) {
@@ -57,11 +54,10 @@ async function handleLogin() {
   }
 }
 
-loginBtn.addEventListener("click", handleLogin);
+loginForm.addEventListener("submit", handleLogin);
 
-// Allow submitting with Enter key from either field
-[usernameInput, passwordInput].forEach((input) => {
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") handleLogin();
-  });
+togglePasswordBtn.addEventListener("click", () => {
+  const isPassword = passwordInput.type === "password";
+  passwordInput.type = isPassword ? "text" : "password";
+  togglePasswordBtn.textContent = isPassword ? "Hide" : "Show";
 });

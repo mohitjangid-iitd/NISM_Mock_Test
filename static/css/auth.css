@@ -121,3 +121,32 @@ button:disabled {
 .error-msg.show {
   display: block;
 }
+
+.password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrapper input {
+  padding-right: 50px;
+}
+
+.toggle-password-btn {
+  position: absolute;
+  right: 12px;
+  background: none !important;
+  border: none !important;
+  color: var(--muted) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: auto !important;
+  display: inline-block !important;
+}
+
+.toggle-password-btn:hover {
+  color: var(--text) !important;
+}
