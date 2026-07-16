@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — NISM Mock Test</title>
+  <link rel="stylesheet" href="/static/css/admin_panel.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>NISM Mock Test — Admin Panel</h1>
+      <div style="color: var(--muted); font-size: 12px; margin-top: 2px;">{{ admin_name }}</div>
+    </div>
+    <button id="logout-btn">Log out</button>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="questions">Manage Questions</button>
+    <button class="tab-btn" data-tab="users">View Users</button>
+  </div>
+
+  <!-- ============================= QUESTIONS TAB ============================= -->
+  <section id="tab-questions" class="tab-content active">
+    <div class="toolbar">
+      <button class="primary" id="add-question-btn">+ Add Question</button>
+      <span style="color: var(--muted); font-size: 13px; margin-left: 12px;">Filter:</span>
+      <input type="number" id="chapter-filter-input" placeholder="Chapter" />
+      <input type="number" id="test-no-filter-input" placeholder="Test no" />
+      <button class="ghost" id="apply-filter-btn">Apply</button>
+      <button class="ghost" id="clear-filter-btn" style="display: none;">Clear</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 60px;">ID</th>
+          <th>Question</th>
+          <th style="width: 70px;">Chapter</th>
+          <th style="width: 70px;">Test</th>
+          <th style="width: 50px;">Q#</th>
+          <th style="width: 130px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="questions-tbody">
+        <tr><td colspan="6" class="empty-state">Loading...</td></tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top: 16px;">
+      <button class="ghost" id="load-more-btn">Load more</button>
+    </div>
+  </section>
+
+  <!-- ============================= USERS TAB ============================= -->
+  <section id="tab-users" class="tab-content">
+    <div class="toolbar">
+      <input type="text" id="user-search-input" placeholder="Search name or email" style="width: 220px;" />
+      <select id="user-paid-filter">
+        <option value="all">All</option>
+        <option value="paid">Paid</option>
+        <option value="unpaid">Unpaid</option>
+      </select>
+      <select id="user-expired-filter">
+        <option value="all">All</option>
+        <option value="expired">Expired</option>
+        <option value="active">Not expired</option>
+      </select>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th style="width: 70px;">Paid</th>
+          <th style="width: 110px;">Expires</th>
+          <th style="width: 140px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="users-tbody">
+        <tr><td colspan="6" class="empty-state">Loading...</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ============================= QUESTION MODAL ============================= -->
+  <div class="modal-overlay" id="question-modal-overlay">
+    <div class="modal">
+      <h2 id="question-modal-title">Add Question</h2>
+      <div class="error-msg" id="question-modal-error"></div>
+
+      <input type="hidden" id="q-id" />
+
+      <div class="field">
+        <label for="q-question">Question</label>
+        <textarea id="q-question"></textarea>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="q-option-a">Option A</label>
+          <input type="text" id="q-option-a" />
+        </div>
+        <div class="field">
+          <label for="q-option-b">Option B</label>
+          <input type="text" id="q-option-b" />
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label for="q-option-c">Option C</label>
+          <input type="text" id="q-option-c" />
+        </div>
+        <div class="field">
+          <label for="q-option-d">Option D</label>
+          <input type="text" id="q-option-d" />
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="q-answer">Correct Answer</label>
+          <select id="q-answer">
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="q-chapter">Chapter</label>
+          <input type="number" id="q-chapter" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="q-explanation">Explanation</label>
+        <textarea id="q-explanation"></textarea>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="q-test-no">Test No.</label>
+          <input type="number" id="q-test-no" />
+        </div>
+        <div class="field">
+          <label for="q-question-no">Question # in Test</label>
+          <input type="number" id="q-question-no" />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="ghost" id="question-modal-cancel">Cancel</button>
+        <button class="primary" id="question-modal-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================= ATTEMPTS MODAL (simple) ============================= -->
+  <div class="modal-overlay" id="attempts-modal-overlay">
+    <div class="modal" style="max-width: 360px;">
+      <h2>Attempted Tests</h2>
+      <div id="attempts-list" style="font-size: 13px; color: var(--muted);"></div>
+      <div class="modal-actions">
+        <button class="ghost" id="attempts-modal-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/admin_panel.js"></script>
+</body>
+</html>

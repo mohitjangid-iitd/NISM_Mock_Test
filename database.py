@@ -115,15 +115,24 @@ def get_a_question(id: int) -> dict[str, Any] | None:
     finally:
         conn.close()
 
-def get_questions(start_id: int = 1, end_id: int | None = None) -> list[dict[str, Any]]:
+def get_questions(start_id: int = 1, end_id: int | None = None, chapter: int | None = None, test_no: int | None = None) -> list[dict[str, Any]]:
     conn = db.connect("NISM_Mock.db")
     conn.row_factory = db.Row
     try:
         cur = conn.cursor()
-        if end_id is None:
-            cur.execute("""SELECT * FROM questions WHERE id > ?""", (start_id,))
-        else:
-            cur.execute("""SELECT * FROM questions WHERE id > ? AND id < ?""", (start_id, end_id))
+        conditions = ["id > ?"]
+        params = [start_id]
+        if end_id is not None:
+            conditions.append("id < ?")
+            params.append(end_id)
+        if chapter is not None:
+            conditions.append("chapter = ?")
+            params.append(chapter)
+        if test_no is not None:
+            conditions.append("test_no = ?")
+            params.append(test_no)
+        query = f"SELECT * FROM questions WHERE {' AND '.join(conditions)}"
+        cur.execute(query, params)
         rows = cur.fetchall()
         return [dict(row) for row in rows]
     finally:
@@ -478,6 +487,16 @@ def update_user_is_paid(user_id: int, is_paid: int):
                 """, (user_id,))
             conn.commit()
             db_state.mark_dirty()
+        else:
+            cur.execute(
+                """
+                UPDATE user SET
+                subscription_start_date = null,
+                subscription_end_date = null
+                WHERE id = ?
+                """, (user_id,))
+            conn.commit()
+            db_state.mark_dirty()
     finally:
         conn.close()
 
@@ -509,6 +528,17 @@ def delete_expired_subscriptions() -> int:
         if cur.rowcount > 0:
             db_state.mark_dirty()
         return cur.rowcount
+    finally:
+        conn.close()
+
+def delete_user(user_id: int):
+    conn = db.connect("NISM_Mock.db")
+    try:
+        cur = conn.cursor()
+        cur.execute("""DELETE FROM refresh_token WHERE user_id = ?""", (user_id,))
+        cur.execute("""DELETE FROM user WHERE id = ?""", (user_id,))
+        conn.commit()
+        db_state.mark_dirty()
     finally:
         conn.close()
 

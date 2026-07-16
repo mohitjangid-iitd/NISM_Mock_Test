@@ -49,6 +49,7 @@ from database import (
     
     get_all_users, get_user_by_id, get_user_by_google_id, user_is_paid,
     update_user_is_paid, check_subscription_validity, delete_expired_subscriptions,
+    delete_user,
 
     clear_outdated_refresh_token,
 
@@ -191,9 +192,9 @@ def api_get_question(request:Request, response: Response, id: int) -> dict[str, 
     return get_a_question(id)
 
 @app.get("/get_questions")
-def api_get_questions(request:Request, response: Response, start_id: int = 1, end_id: int | None = None) -> list[dict[str, Any]]:
+def api_get_questions(request:Request, response: Response, start_id: int = 1, end_id: int | None = None, chapter: int | None = None, test_no: int | None = None) -> list[dict[str, Any]]:
     payload = require_role(request, ["admin"], response=response)
-    return get_questions(start_id, end_id)
+    return get_questions(start_id, end_id, chapter, test_no)
 
 @app.post("/add_question")
 def api_add_question(request:Request, response: Response, question: Question) -> dict[str, str]:
@@ -347,8 +348,13 @@ def dashboard(request: Request, response: Response) -> Any:
     return {"message": "Dashboard"}
 
 @app.get("/login")
-def login(request: Request):
-    return templates.TemplateResponse(request=request, name="login.html")
+def api_login(request: Request):
+    try:
+        response = RedirectResponse(url="/dashboard")
+        require_role(request, ["user"], response=response)
+        return response
+    except HTTPException:
+        return templates.TemplateResponse(request=request, name="login.html")
 
 @app.get("/user/{user_id}")
 def api_user_details(request: Request, response: Response, user_id: int) -> dict[str, Any] | None:
@@ -363,14 +369,45 @@ def api_user_details(request: Request, response: Response, user_id: int) -> dict
 
 @app.get("/admin/login")
 def admin_login_page(request: Request):
-    return templates.TemplateResponse(request=request, name="admin_login.html")
+    try:
+        response = RedirectResponse(url="/admin/panel")
+        require_role(request, ["admin"], response=response)
+        return response
+    except HTTPException:
+        return templates.TemplateResponse(request=request, name="admin_login.html")
 
 @app.get("/admin/panel")
-def admin_panel(request: Request, response: Response) -> Any:
+def api_admin_panel(request: Request, response: Response):
     payload = require_role(request, ["admin"], response=response)
-    return {"message": "Admin Panel"}
+    admin = get_admin_by_id(payload["admin_id"])
+    return templates.TemplateResponse(
+        request=request,
+        name="admin_panel.html",
+        context={"admin_name": admin["name"] if admin else "Admin"}
+    )
 
 @app.get("/get_all_users")
 def api_get_all_users(request: Request, response: Response) -> Any:
     payload = require_role(request, ["admin"], response=response)
     return {"users": get_all_users()}
+
+@app.delete("/delete_user")
+def api_delete_user(request: Request, response: Response, user_id: int) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
+    if not get_user_by_id(user_id):
+        return {"message": "User not found"}
+    delete_user(user_id)
+    return {"message": "User deleted successfully"}
+
+@app.patch("/update_is_paid_info")
+def api_update_is_paid_info(request: Request, response: Response, user_id: int, is_paid: bool) -> dict[str, str]:
+    payload = require_role(request, ["admin"], response=response)
+    if not get_user_by_id(user_id):
+        return {"message": "User not found"}
+    update_user_is_paid(user_id, is_paid)
+    return {"message": "User is_paid info updated successfully"}
+
+@app.get("/get_user_attempts")
+def api_get_user_attempts(request: Request, response: Response, user_id: int) -> dict[str, Any]:
+    payload = require_role(request, ["admin"], response=response)
+    return {"attempted_tests": get_list_of_attempted_tests(user_id) or []}
