@@ -42,7 +42,7 @@ async function handleLogin() {
       // NOTE: this expects the backend's /admin/login to return a plain
       // JSONResponse({"status": "ok"}) on success, not a RedirectResponse.
       // See the fix discussed separately for auth.py.
-      window.location.href = "/admin/panel";
+      window.location.replace("/admin");
       return;
     }
 

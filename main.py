@@ -27,7 +27,7 @@ GET     /user/{user_id}        — Get user details
 
 Admin Operations:
 GET     /get_all_users         — Get all users
-GET     /admin/panel           — Admin Panel page placeholder
+GET     /admin                 — Admin Panel page placeholder
 """
 import time
 import threading
@@ -375,10 +375,15 @@ def api_clear_test_response(request: Request, response: Response, test_no: int) 
 
 @app.get("/dashboard")
 def api_dashboard(request: Request, response: Response):
-    payload = require_role(request, ["user"], response=response)
-    resp = templates.TemplateResponse(request=request, name="dashboard.html")
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+    try:
+        payload = require_role(request, ["user"], response=response)
+        resp = templates.TemplateResponse(request=request, name="dashboard.html")
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    except HTTPException:
+        resp = RedirectResponse(url="/login")
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
 @app.get("/login")
 def api_login(request: Request):
@@ -403,23 +408,28 @@ def api_user_details(request: Request, response: Response, user_id: int) -> dict
 @app.get("/admin/login")
 def admin_login_page(request: Request):
     try:
-        response = RedirectResponse(url="/admin/panel")
+        response = RedirectResponse(url="/admin")
         require_role(request, ["admin"], response=response)
         return response
     except HTTPException:
         return templates.TemplateResponse(request=request, name="admin_login.html")
 
-@app.get("/admin/panel")
+@app.get("/admin")
 def api_admin_panel(request: Request, response: Response):
-    payload = require_role(request, ["admin"], response=response)
-    admin = get_admin_by_id(payload["admin_id"])
-    resp = templates.TemplateResponse(
-        request=request,
-        name="admin_panel.html",
-        context={"admin_name": admin["name"] if admin else "Admin"}
-    )
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+    try:
+        payload = require_role(request, ["admin"], response=response)
+        admin = get_admin_by_id(payload["admin_id"])
+        resp = templates.TemplateResponse(
+            request=request,
+            name="admin_panel.html",
+            context={"admin_name": admin["name"] if admin else "Admin"}
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    except HTTPException:
+        resp = RedirectResponse(url="/admin/login")
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
 @app.get("/get_all_users")
 def api_get_all_users(request: Request, response: Response) -> Any:

@@ -10,7 +10,7 @@ async function api(url, options = {}) {
   });
 
   if (res.status === 401) {
-    window.location.href = "/login";
+    window.location.replace("/login");
     throw new Error("Session expired");
   }
 
@@ -42,7 +42,7 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
   } catch (e) {
     // ignore -- we navigate either way
   }
-  window.location.href = "/login";
+  window.location.replace("/login");
 });
 
 // ============================================================================
