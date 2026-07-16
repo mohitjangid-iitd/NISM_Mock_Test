@@ -5,3 +5,4 @@ __pycache__
 *.db
 *log.md
 distribute_tests.py
+commit_msg.txt
