@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — NISM Mock Test</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <h1 id="welcome-name">Dashboard</h1>
+      <div class="subtitle" id="welcome-email"></div>
+    </div>
+    <button id="logout-btn">Log out</button>
+  </header>
+
+  <main>
+    <div id="status-banner"></div>
+
+    <div class="section-title">Mock Tests</div>
+    <div class="test-grid" id="test-grid">
+      <div class="empty-state">Loading...</div>
+    </div>
+  </main>
+
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

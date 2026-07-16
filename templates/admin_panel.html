@@ -25,9 +25,15 @@
     <div class="toolbar">
       <button class="primary" id="add-question-btn">+ Add Question</button>
       <span style="color: var(--muted); font-size: 13px; margin-left: 12px;">Filter:</span>
-      <input type="number" id="chapter-filter-input" placeholder="Chapter" />
-      <input type="number" id="test-no-filter-input" placeholder="Test no" />
-      <button class="ghost" id="apply-filter-btn">Apply</button>
+      <span style="display: inline-flex; flex-direction: column; align-items: flex-start; margin-left: 6px;">
+        <label for="chapter-filter-input" style="font-size: 11px; color: var(--muted); margin-bottom: 2px;">Chapter</label>
+        <input type="number" id="chapter-filter-input" placeholder="Chapter" min="1" />
+      </span>
+      <span style="display: inline-flex; flex-direction: column; align-items: flex-start; margin-left: 6px;">
+        <label for="test-no-filter-input" style="font-size: 11px; color: var(--muted); margin-bottom: 2px;">Test No (0 = unassigned)</label>
+        <input type="number" id="test-no-filter-input" placeholder="Test no" min="0" />
+      </span>
+      <button class="ghost" id="apply-filter-btn" style="margin-left: 6px;">Apply</button>
       <button class="ghost" id="clear-filter-btn" style="display: none;">Clear</button>
     </div>
 

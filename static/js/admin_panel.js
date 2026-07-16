@@ -96,8 +96,11 @@ function renderQuestionRow(q) {
 
 function buildQuestionsUrl() {
   const params = new URLSearchParams({ start_id: lastLoadedId });
-  if (activeFilters.chapter) params.set("chapter", activeFilters.chapter);
-  if (activeFilters.test_no) params.set("test_no", activeFilters.test_no);
+  // chapter and test_no can legitimately be 0 (test_no = 0 means "show
+  // unassigned questions, i.e. test_no IS NULL"), so check against null
+  // instead of using truthy checks.
+  if (activeFilters.chapter !== null) params.set("chapter", activeFilters.chapter);
+  if (activeFilters.test_no !== null) params.set("test_no", activeFilters.test_no);
   return `/get_questions?${params.toString()}`;
 }
 
@@ -137,12 +140,40 @@ loadMoreBtn.addEventListener("click", () => loadQuestions(false));
 // --- Filters (chapter, test_no) ---
 
 document.getElementById("apply-filter-btn").addEventListener("click", () => {
-  const chapter = document.getElementById("chapter-filter-input").value;
-  const testNo = document.getElementById("test-no-filter-input").value;
-  activeFilters = { chapter: chapter || null, test_no: testNo || null };
+  const chapterInput = document.getElementById("chapter-filter-input");
+  const testNoInput = document.getElementById("test-no-filter-input");
+
+  const chapterVal = chapterInput.value.trim();
+  const testNoVal = testNoInput.value.trim();
+
+  // Chapter can't go below 1, test no can't go below 0. Clamp and write the
+  // clamped value back into the box so the user sees what was actually applied.
+  let chapter = null;
+  if (chapterVal !== "") {
+    chapter = Math.max(1, Number(chapterVal));
+    chapterInput.value = chapter;
+  }
+
+  let testNo = null;
+  if (testNoVal !== "") {
+    testNo = Math.max(0, Number(testNoVal));
+    testNoInput.value = testNo;
+  }
+
+  // NOTE: test_no = 0 is a valid, meaningful filter (unassigned questions),
+  // so we check against null rather than using a truthy check.
+  activeFilters = { chapter, test_no: testNo };
   document.getElementById("clear-filter-btn").style.display =
-    activeFilters.chapter || activeFilters.test_no ? "inline-block" : "none";
+    activeFilters.chapter !== null || activeFilters.test_no !== null ? "inline-block" : "none";
   loadQuestions(true);
+});
+
+document.getElementById("chapter-filter-input").addEventListener("input", (e) => {
+  if (e.target.value !== "" && Number(e.target.value) < 1) e.target.value = "1";
+});
+
+document.getElementById("test-no-filter-input").addEventListener("input", (e) => {
+  if (e.target.value !== "" && Number(e.target.value) < 0) e.target.value = "0";
 });
 
 document.getElementById("clear-filter-btn").addEventListener("click", () => {

@@ -342,10 +342,41 @@ def get_test_result(request: Request, response: Response, test_no: int) -> Any:
 # Endpoints
 # ===========================================================================================
 
-@app.get("/dashboard")
-def dashboard(request: Request, response: Response) -> Any:
+@app.get("/get_dashboard_data")
+def api_get_dashboard_data(request: Request, response: Response) -> Any:
     payload = require_role(request, ["user"], response=response)
-    return {"message": "Dashboard"}
+    user = get_user_by_id(payload["user_id"])
+    valid_tests = get_valid_test_no()
+    attempted_test_nos = get_list_of_attempted_tests(payload["user_id"]) or []
+
+    tests = []
+    for test_no in valid_tests:
+        if test_no in attempted_test_nos:
+            info = get_attempted_test_info(payload["user_id"], test_no)
+            tests.append({"test_no": test_no, "attempted": True, "score": info["score"] if info else None})
+        else:
+            tests.append({"test_no": test_no, "attempted": False, "score": None})
+
+    return {
+        "user": {
+            "name": user["name"],
+            "email": user["email"],
+            "is_paid": bool(user["is_paid"]),
+            "subscription_end_date": user["subscription_end_date"],
+        },
+        "tests": tests,
+    }
+
+@app.delete("/clear_test_response")
+def api_clear_test_response(request: Request, response: Response, test_no: int) -> dict[str, str]:
+    payload = require_role(request, ["user"], response=response)
+    clear_test_response(payload["user_id"], test_no)
+    return {"message": "Response cleared successfully"}
+
+@app.get("/dashboard")
+def api_dashboard(request: Request, response: Response):
+    payload = require_role(request, ["user"], response=response)
+    return templates.TemplateResponse(request=request, name="dashboard.html")
 
 @app.get("/login")
 def api_login(request: Request):
