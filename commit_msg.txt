@@ -1,9 +1,0 @@
-feat: enhance admin panel, user management, and auth flows
-
-- Questions: Added `chapter` and `test_no` filtering to `get_questions` API and DB function.
-- User Management:
-  - Added `delete_user` API and DB function to completely remove a user and their refresh tokens.
-  - Added `update_is_paid_info` API to toggle subscription status. Nullifies subscription dates if revoked.
-  - Added `get_user_attempts` API for admins to view a user's test history.
-- Auth Flow: Updated `/login` and `/admin/login` endpoints to automatically redirect already authenticated users to their dashboards instead of showing the login page.
-- Admin Panel: Replaced JSON response with a Jinja2 template (`admin_panel.html`), displaying the logged-in admin's name. Added supporting CSS and JS files for the admin panel.
