@@ -287,7 +287,7 @@ def api_update_test_detail(request:Request, response: Response, test_detail: Tes
 # Test-details operations
 # ===========================================================================================
 
-@app.get("/test/{test_no}")
+@app.get("/test/{test_no}/questions")
 def get_test_details(request: Request, response: Response, test_no: int) -> Any:
     payload = require_role(request, ["user", "admin"], response=response)
     test_details = get_test(test_no)
@@ -330,7 +330,7 @@ def submit_test(request: Request, response: Response, test_no: int, answers: lis
     save_update_test_attempt(payload["user_id"], test_no, score, answers)
     return {"total": score}
 
-@app.get("/test/{test_no}/result")
+@app.get("/test/{test_no}/result-data")
 def get_test_result(request: Request, response: Response, test_no: int) -> Any:
     payload = require_role(request, ["user", "admin"], response=response)
 
@@ -346,6 +346,27 @@ def get_test_result(request: Request, response: Response, test_no: int) -> Any:
         "test_details": test_details,
         "attempt": attempt
     }
+
+@app.get("/test/{test_no}")
+def test_entry_page(request: Request, response: Response, test_no: int):
+    payload = require_role(request, ["user"], response=response)
+    if not user_is_paid(payload["user_id"]):
+        raise HTTPException(status_code=402, detail="Subscription required")
+    if not get_test(test_no):
+        raise HTTPException(status_code=404, detail="Test not found")
+    return templates.TemplateResponse(request=request, name="test_entry.html", context={"test_no": test_no})
+
+@app.get("/test/{test_no}/attempt")
+def test_attempt_page(request: Request, response: Response, test_no: int):
+    payload = require_role(request, ["user"], response=response)
+    if not user_is_paid(payload["user_id"]):
+        raise HTTPException(status_code=402, detail="Subscription required")
+    return templates.TemplateResponse(request=request, name="test_attempt.html", context={"test_no": test_no})
+
+@app.get("/test/{test_no}/result")
+def test_result_page(request: Request, response: Response, test_no: int):
+    payload = require_role(request, ["user", "admin"], response=response)
+    return templates.TemplateResponse(request=request, name="test_result.html", context={"test_no": test_no})
 
 # ===========================================================================================
 # Endpoints

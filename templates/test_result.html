@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test {{ test_no }} — Result</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css?v={{ static_v('css/dashboard.css') }}" />
+  <style>
+    .result-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .stat-card .value {
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .stat-card .label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .stat-card.score .value { color: var(--accent); }
+    .stat-card.correct .value { color: var(--success); }
+    .stat-card.incorrect .value { color: var(--danger); }
+    .stat-card.skipped .value { color: var(--muted); }
+
+    .q-review-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    .q-review-card .q-num {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .q-review-card .q-text {
+      font-size: 15px;
+      margin-bottom: 14px;
+    }
+    .opt-line {
+      padding: 8px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      margin-bottom: 6px;
+      border: 1px solid var(--border);
+    }
+    .opt-line.correct-answer {
+      background: var(--success-bg);
+      border-color: #bbf7d0;
+    }
+    .opt-line.wrong-selected {
+      background: #fee2e2;
+      border-color: #fecaca;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      margin-left: 8px;
+    }
+    .tag.correct { background: var(--success-bg); color: #15803d; }
+    .tag.incorrect { background: #fee2e2; color: #b91c1c; }
+    .tag.skipped { background: var(--grey-bg); color: var(--muted); }
+    .explanation {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      background: #f9fafb;
+      padding: 10px 12px;
+      border-radius: 8px;
+    }
+    .result-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 24px 0;
+    }
+    #back-to-dashboard {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    #clear-response-btn {
+      background: transparent;
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    #clear-response-btn:hover {
+      background: var(--danger);
+      color: white;
+    }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-overlay.show {
+      display: flex;
+    }
+    .modal {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 24px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .modal h3 {
+      margin: 0 0 12px 0;
+      font-size: 16px;
+    }
+    .modal p {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.5;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .modal-actions button {
+      padding: 9px 16px;
+      border-radius: 7px;
+      border: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .modal-actions .cancel-btn { background: var(--grey-bg); color: var(--text); }
+    .modal-actions .confirm-btn { background: var(--danger); color: white; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <h1>Test {{ test_no }} — Result</h1>
+      <div class="subtitle" id="attempt-date"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="result-summary" id="result-summary">
+      <div class="stat-card score"><div class="value">—</div><div class="label">Score</div></div>
+      <div class="stat-card correct"><div class="value">—</div><div class="label">Correct</div></div>
+      <div class="stat-card incorrect"><div class="value">—</div><div class="label">Incorrect</div></div>
+      <div class="stat-card skipped"><div class="value">—</div><div class="label">Skipped</div></div>
+    </div>
+
+    <div class="result-actions">
+      <button id="back-to-dashboard">&larr; Back to Dashboard</button>
+      <button id="clear-response-btn">Clear Response &amp; Reattempt</button>
+    </div>
+
+    <div id="questions-review">
+      <div class="empty-state">Loading...</div>
+    </div>
+  </main>
+
+  <div class="modal-overlay" id="clear-confirm-overlay">
+    <div class="modal">
+      <h3>Clear your response?</h3>
+      <p>You'll be able to reattempt this test, but the current result will be gone.</p>
+      <div class="modal-actions">
+        <button class="cancel-btn" id="clear-cancel-btn">Cancel</button>
+        <button class="confirm-btn" id="clear-confirm-btn">Clear Response</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TEST_NO = {{ test_no }};
+  </script>
+  <script src="/static/js/test_result.js?v={{ static_v('js/test_result.js') }}"></script>
+</body>
+</html>

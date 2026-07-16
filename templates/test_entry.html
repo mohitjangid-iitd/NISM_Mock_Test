@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test {{ test_no }} — Instructions</title>
+  <link rel="stylesheet" href="/static/css/test_panel.css?v={{ static_v('css/test_panel.css') }}" />
+</head>
+<body>
+  <div class="entry-wrap">
+    <div class="entry-header">
+      <h1>Test {{ test_no }} — Instructions</h1>
+      <button id="start-test-btn" disabled>Start Test</button>
+    </div>
+
+    <div class="info-card">
+      <h2>General Instructions</h2>
+      <ul>
+        <li>The test duration is <strong>2 hours</strong>. The test will auto-submit when time runs out.</li>
+        <li>The test has <strong>100 questions</strong>, each with 4 options (A, B, C, D).</li>
+        <li>Marking scheme: <strong>+1</strong> for a correct answer, <strong>&minus;0.25</strong> for an incorrect answer, <strong>0</strong> for an unattempted question.</li>
+        <li>You can navigate freely between questions using the question palette on the right, or the Previous/Next buttons.</li>
+        <li>You can change your answer any number of times before final submission.</li>
+        <li>Once submitted, answers cannot be changed. You may clear your response later and reattempt from your dashboard.</li>
+      </ul>
+    </div>
+
+    <div class="info-card">
+      <h2>Question Palette Indicators</h2>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <div class="legend-box not-visited">1</div>
+          <span>Not Visited</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-box not-answered">2</div>
+          <span>Visited, Not Answered</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-box answered">3</div>
+          <span>Answered</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-box marked">4</div>
+          <span>Marked for Review (Not Answered)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-box marked-answered">5</div>
+          <span>Marked for Review (Answered)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <h2>Declaration</h2>
+      <div class="tnc-row">
+        <input type="checkbox" id="tnc-checkbox" />
+        <label for="tnc-checkbox">
+          I have read and understood the instructions above. I understand that this is a timed mock test
+          and negative marking applies for incorrect answers.
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const testNo = {{ test_no }};
+    const checkbox = document.getElementById("tnc-checkbox");
+    const startBtn = document.getElementById("start-test-btn");
+
+    checkbox.addEventListener("change", () => {
+      startBtn.disabled = !checkbox.checked;
+    });
+
+    startBtn.addEventListener("click", () => {
+      window.location.href = `/test/${testNo}/attempt`;
+    });
+  </script>
+</body>
+</html>

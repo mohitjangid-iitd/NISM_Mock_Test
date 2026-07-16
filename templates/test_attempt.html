@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test {{ test_no }} — In Progress</title>
+  <link rel="stylesheet" href="/static/css/test_panel.css?v={{ static_v('css/test_panel.css') }}" />
+</head>
+<body>
+  <div class="attempt-topbar">
+    <div class="test-label">Test {{ test_no }}</div>
+    <div class="timer" id="timer">02:00:00</div>
+  </div>
+
+  <div class="attempt-layout">
+    <!-- ============================= QUESTION PANEL ============================= -->
+    <div class="question-panel">
+      <div class="q-index" id="q-index">Question 1 of 100</div>
+      <div class="q-text" id="q-text">Loading question...</div>
+
+      <div id="options-container"></div>
+
+      <div class="action-row">
+        <button class="btn-prev" id="prev-btn">&larr; Previous</button>
+        <button class="btn-clear" id="clear-btn">Clear Response</button>
+        <button class="btn-mark" id="mark-btn">Mark for Review &amp; Next</button>
+        <button class="btn-save-next" id="save-next-btn">Save &amp; Next</button>
+      </div>
+    </div>
+
+    <!-- ============================= SIDEBAR / PALETTE ============================= -->
+    <div class="sidebar">
+      <div class="legend-mini">
+        <span><span class="legend-dot" style="background: var(--grey-bg); border: 1px solid #d1d5db;"></span>Not visited</span>
+        <span><span class="legend-dot" style="background: var(--danger);"></span>Not answered</span>
+        <span><span class="legend-dot" style="background: var(--success);"></span>Answered</span>
+        <span><span class="legend-dot" style="background: var(--purple);"></span>Marked</span>
+      </div>
+      <div class="q-palette" id="q-palette"></div>
+      <button id="submit-test-btn">Submit Test</button>
+    </div>
+  </div>
+
+  <!-- ============================= SUBMIT CONFIRM MODAL ============================= -->
+  <div class="modal-overlay" id="submit-modal-overlay">
+    <div class="modal">
+      <h3>Submit Test?</h3>
+      <div class="stat-row"><span>Answered</span><span id="stat-answered">0</span></div>
+      <div class="stat-row"><span>Marked for Review</span><span id="stat-marked">0</span></div>
+      <div class="stat-row"><span>Not Answered</span><span id="stat-not-answered">0</span></div>
+      <div class="stat-row"><span>Not Visited</span><span id="stat-not-visited">0</span></div>
+      <div class="modal-actions">
+        <button class="cancel-btn" id="submit-cancel-btn">Cancel</button>
+        <button class="confirm-btn" id="submit-confirm-btn">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TEST_NO = {{ test_no }};
+  </script>
+  <script src="/static/js/test_attempt.js?v={{ static_v('js/test_attempt.js') }}"></script>
+</body>
+</html>

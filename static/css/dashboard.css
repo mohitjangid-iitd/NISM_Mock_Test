@@ -176,3 +176,36 @@ main {
   text-align: center;
   padding: 40px 0;
 }
+
+@media (max-width: 600px) {
+  header {
+    padding: 16px 20px;
+  }
+
+  main {
+    padding: 20px 16px;
+  }
+
+  .test-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .test-card {
+    padding: 12px;
+  }
+
+  .test-card h3 {
+    font-size: 13px;
+  }
+
+  .test-card .status-line {
+    font-size: 11px;
+    margin-bottom: 10px;
+  }
+
+  .test-card button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+}
