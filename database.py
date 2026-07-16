@@ -129,8 +129,11 @@ def get_questions(start_id: int = 1, end_id: int | None = None, chapter: int | N
             conditions.append("chapter = ?")
             params.append(chapter)
         if test_no is not None:
-            conditions.append("test_no = ?")
-            params.append(test_no)
+            if test_no == 0:
+                conditions.append("test_no IS NULL")
+            else:
+                conditions.append("test_no = ?")
+                params.append(test_no)
         query = f"SELECT * FROM questions WHERE {' AND '.join(conditions)}"
         cur.execute(query, params)
         rows = cur.fetchall()
