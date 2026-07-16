@@ -2,32 +2,43 @@
 main.py — Core API Entrypoint
 
 Home & General:
-GET     /                      — Hello World
+GET     /                            — Hello World
 
 Question Operations (Admin only):
-GET     /get_question          — Get single question by ID
-GET     /get_questions         — Get multiple questions (range)
-POST    /add_question          — Add a single question
-POST    /add_questions         — Bulk add questions
-PATCH   /update_question       — Partial update a question
-PATCH   /update_questions      — Bulk update questions
-DELETE  /delete_question       — Delete a question
-DELETE  /delete_questions      — Bulk delete questions
+GET     /get_question                — Get single question by ID
+GET     /get_questions               — Get multiple questions (range)
+POST    /add_question                — Add a single question
+POST    /add_questions               — Bulk add questions
+PATCH   /update_question             — Partial update a question
+PATCH   /update_questions            — Bulk update questions
+DELETE  /delete_question             — Delete a question
+DELETE  /delete_questions            — Bulk delete questions
+DELETE  /delete_a_question_from_test — Delete a question from a test
+DELETE  /delete_questions_from_test  — Bulk delete questions from a test
 
 Test & Attempt Operations:
-GET     /test/{test_no}        — Get test questions (strips answers/explanations for users)
-POST    /test/{test_no}/submit — Submit answers & save score
-GET     /test/{test_no}/result — Get test questions + attempt submission details
-PATCH   /update_test_detail    — Admin endpoint to update question's test details
+GET     /test/{test_no}              — Serve test page (HTML)
+GET     /test/{test_no}/attempt      — Serve pre-test attempt page (HTML)
+GET     /test/{test_no}/result       — Serve test result page (HTML)
+GET     /test/{test_no}/questions    — Get test questions (API)
+POST    /test/{test_no}/submit       — Submit answers & save score (API)
+GET     /test/{test_no}/result-data  — Get test questions + attempt submission details (API)
+PATCH   /update_test_detail          — Admin endpoint to update question's test details
+DELETE  /clear_test_response         — Clear test attempt for a user
 
 General & Panels:
-GET     /dashboard             — User Dashboard panel placeholder
-GET     /login                 — Login redirect/page placeholder
-GET     /user/{user_id}        — Get user details
+GET     /dashboard                   — User Dashboard panel (HTML)
+GET     /get_dashboard_data          — Get User Dashboard Data (API)
+GET     /login                       — Serve login page (HTML)
+GET     /user/{user_id}              — Get user details (API)
 
 Admin Operations:
-GET     /get_all_users         — Get all users
-GET     /admin                 — Admin Panel page placeholder
+GET     /admin/login                 — Serve Admin Login page (HTML)
+GET     /admin                       — Serve Admin Dashboard page (HTML)
+GET     /get_all_users               — Get all users
+DELETE  /delete_user                 — Delete user
+PATCH   /update_is_paid_info         — Update user paid info
+GET     /get_user_attempts           — Get user test attempts
 """
 import os
 import time
