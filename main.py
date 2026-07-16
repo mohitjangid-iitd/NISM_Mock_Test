@@ -376,7 +376,9 @@ def api_clear_test_response(request: Request, response: Response, test_no: int) 
 @app.get("/dashboard")
 def api_dashboard(request: Request, response: Response):
     payload = require_role(request, ["user"], response=response)
-    return templates.TemplateResponse(request=request, name="dashboard.html")
+    resp = templates.TemplateResponse(request=request, name="dashboard.html")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 @app.get("/login")
 def api_login(request: Request):
@@ -411,11 +413,13 @@ def admin_login_page(request: Request):
 def api_admin_panel(request: Request, response: Response):
     payload = require_role(request, ["admin"], response=response)
     admin = get_admin_by_id(payload["admin_id"])
-    return templates.TemplateResponse(
+    resp = templates.TemplateResponse(
         request=request,
         name="admin_panel.html",
         context={"admin_name": admin["name"] if admin else "Admin"}
     )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 @app.get("/get_all_users")
 def api_get_all_users(request: Request, response: Response) -> Any:
