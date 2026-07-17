@@ -152,9 +152,9 @@ templates.env.globals["static_v"] = static_v
 def read_root(request: Request):
     return templates.TemplateResponse(request=request, name="index.html")
 
-@app.get("/googlef24f4c618b43b01a.html")
+@app.get("/google67ff8e4e4bb9c2ef.html")
 def verify():
-    return FileResponse("Public_HTML/googlef24f4c618b43b01a.html")
+    return FileResponse("Public_HTML/google67ff8e4e4bb9c2ef.html")
 
 # ===========================================================================================
 # Pydentic Model
