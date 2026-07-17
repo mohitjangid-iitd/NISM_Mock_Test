@@ -45,7 +45,7 @@ import time
 import threading
 import asyncio
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, FileResponse
 from contextlib import asynccontextmanager
 from typing import Any
 from pydantic import BaseModel, Field
@@ -151,6 +151,10 @@ templates.env.globals["static_v"] = static_v
 @app.get("/")
 def read_root(request: Request):
     return templates.TemplateResponse(request=request, name="index.html")
+
+@app.get("/googlef24f4c618b43b01a.html")
+def verify():
+    return FileResponse("Public_HTML/googlef24f4c618b43b01a.html")
 
 # ===========================================================================================
 # Pydentic Model
