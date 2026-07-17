@@ -131,8 +131,6 @@ GOOGLE_CLIENT_SECRET=your-google-client-secret
 # JWT
 SECRET_KEY=your-jwt-secret
 
-# App domain (used to build OAuth redirect URIs & links in emails/redirects)
-DOMAIN_BASE=http://localhost:8000
 
 # Environment flag — controls secure cookies & whether DB backups run
 IS_PROD=false

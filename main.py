@@ -149,8 +149,8 @@ templates.env.globals["static_v"] = static_v
 # ===========================================================================================
 
 @app.get("/")
-def read_root(request: Request) -> dict[str, str]:
-    return {"message": "Hello World"}
+def read_root(request: Request):
+    return templates.TemplateResponse(request=request, name="index.html")
 
 # ===========================================================================================
 # Pydentic Model

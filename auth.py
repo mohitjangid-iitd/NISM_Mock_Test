@@ -201,9 +201,7 @@ async def google_auth(request: Request):
     if not CLIENT_ID:
         raise HTTPException(status_code=500, detail="Google OAuth not configured")
 
-    DOMAIN_BASE = os.environ.get("DOMAIN_BASE")
-    if not DOMAIN_BASE:
-        raise HTTPException(status_code=500, detail="Domain base not configured")
+    DOMAIN_BASE = str(request.base_url).rstrip("/")
     REDIRECT_URI = f"{DOMAIN_BASE}/auth/google/callback"
     params = urllib.parse.urlencode({
         "client_id": CLIENT_ID,
@@ -221,9 +219,7 @@ def google_callback(request: Request):
     if error or not code:
         raise HTTPException(status_code=400, detail=f"Google OAuth callback failed: {error}")
     
-    DOMAIN_BASE = os.environ.get("DOMAIN_BASE")
-    if not DOMAIN_BASE:
-        raise HTTPException(status_code=500, detail="Domain base not configured")
+    DOMAIN_BASE = str(request.base_url).rstrip("/")
     REDIRECT_URI = f"{DOMAIN_BASE}/auth/google/callback"
     
     TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -333,9 +329,7 @@ def logout(request: Request):
         token_info = get_refresh_token(token)
         if not token_info:
             raise HTTPException(status_code=401, detail="Invalid token")
-        DOMAIN_BASE = os.environ.get("DOMAIN_BASE")
-        if not DOMAIN_BASE:
-            raise HTTPException(status_code=500, detail="Domain base not configured")
+        DOMAIN_BASE = str(request.base_url).rstrip("/")
         delete_refresh_token(token)
         response = RedirectResponse(url=f"{DOMAIN_BASE}{LOGOUT_REDIRECT_URL[token_info['role']]}")
         _clear_auth_cookies(response)
@@ -351,9 +345,7 @@ def logout(request: Request):
 
 @router.post("/auth/refresh")
 def refresh_access_token(request: Request):
-    DOMAIN_BASE = os.environ.get("DOMAIN_BASE")
-    if not DOMAIN_BASE:
-        raise HTTPException(status_code=500, detail="Domain base not configured")
+    DOMAIN_BASE = str(request.base_url).rstrip("/")
 
     def back_to_login():
         response = RedirectResponse(url=f"{DOMAIN_BASE}/login")
