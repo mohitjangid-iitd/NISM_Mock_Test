@@ -152,6 +152,14 @@ templates.env.globals["static_v"] = static_v
 def read_root(request: Request):
     return templates.TemplateResponse(request=request, name="index.html")
 
+# ===========================================================================================
+# UTILITY ROUTES
+# ===========================================================================================
+
+@app.api_route("/ping", methods=["GET", "HEAD"])
+def ping():
+    return {"status": "ok"}
+
 @app.get("/google67ff8e4e4bb9c2ef.html")
 def verify():
     return FileResponse("Public_HTML/google67ff8e4e4bb9c2ef.html")
