@@ -41,6 +41,9 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     if (btn.dataset.tab === "users" && !usersLoadedOnce) {
       loadUsers();
     }
+    if (btn.dataset.tab === "payments" && !paymentsLoadedOnce) {
+      loadPayments();
+    }
   });
 });
 
@@ -443,6 +446,92 @@ async function showAttempts(userId) {
 document.getElementById("attempts-modal-close").addEventListener("click", () => {
   attemptsModalOverlay.classList.remove("show");
 });
+
+// ============================================================================
+// PAYMENTS TAB
+// ============================================================================
+
+const paymentsTbody = document.getElementById("payments-tbody");
+let paymentsLoadedOnce = false;
+let allPayments = []; // full list from API, filters applied on top of this in-memory
+
+function formatPaise(paise) {
+  return `₹${(paise / 100).toFixed(2)}`;
+}
+
+function formatDateTime(dateStr) {
+  if (!dateStr) return "&mdash;";
+  return escapeHtml(dateStr);
+}
+
+function userLabelFor(userId) {
+  const user = allUsers.find((u) => u.id === userId);
+  return user ? escapeHtml(user.email || user.name || `#${userId}`) : `#${userId}`;
+}
+
+function renderPaymentRow(p) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td class="truncate">${escapeHtml(p.order_id)}</td>
+    <td class="truncate">${p.payment_id ? escapeHtml(p.payment_id) : "&mdash;"}</td>
+    <td>${userLabelFor(p.user_id)}</td>
+    <td>${formatPaise(p.amount)}</td>
+    <td>
+      <span style="color: ${p.status === "paid" ? "var(--success, green)" : "var(--muted)"};">
+        ${escapeHtml(p.status)}
+      </span>
+    </td>
+    <td>${formatDateTime(p.created_at)}</td>
+  `;
+  return tr;
+}
+
+function renderPaymentsList(payments) {
+  paymentsTbody.innerHTML = "";
+  if (payments.length === 0) {
+    paymentsTbody.innerHTML = `<tr><td colspan="6" class="empty-state">No payment orders match</td></tr>`;
+    return;
+  }
+  payments.forEach((p) => paymentsTbody.appendChild(renderPaymentRow(p)));
+}
+
+function applyPaymentFilters() {
+  const search = document.getElementById("payment-search-input").value.trim().toLowerCase();
+  const statusFilter = document.getElementById("payment-status-filter").value;
+
+  const filtered = allPayments.filter((p) => {
+    if (statusFilter !== "all" && p.status !== statusFilter) return false;
+    if (search) {
+      const user = allUsers.find((u) => u.id === p.user_id);
+      const haystack = `${p.order_id} ${p.payment_id || ""} ${user?.email || ""}`.toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+    return true;
+  });
+
+  renderPaymentsList(filtered);
+}
+
+document.getElementById("payment-search-input").addEventListener("input", applyPaymentFilters);
+document.getElementById("payment-status-filter").addEventListener("change", applyPaymentFilters);
+
+async function loadPayments() {
+  // Payments only carry user_id, not name/email — load users too (if not
+  // already loaded) so we can show something readable in the User column.
+  if (!usersLoadedOnce) {
+    await loadUsers();
+  }
+
+  const res = await api("/get_all_payment_orders");
+  if (!res.ok) {
+    paymentsTbody.innerHTML = `<tr><td colspan="6" class="empty-state">Failed to load payments</td></tr>`;
+    return;
+  }
+  const data = await res.json();
+  allPayments = data.payment_orders || [];
+  paymentsLoadedOnce = true;
+  applyPaymentFilters();
+}
 
 // ============================================================================
 // Init

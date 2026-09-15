@@ -67,7 +67,7 @@ from database import (
 
     get_admin_by_id,
 
-    create_payment_order, get_payment_order, mark_payment_order_paid
+    create_payment_order, get_payment_order, mark_payment_order_paid, get_all_payment_orders
 )
 from payment import create_order as rzp_create_order, verify_signature, verify_webhook_signature, RZP_API_KEY
 from rate_limiter import setup_rate_limiter, limiter
@@ -582,3 +582,8 @@ async def api_payment_webhook(request: Request) -> dict[str, str]:
     # Always return 200, even for events we don't act on — otherwise
     # Razorpay will keep retrying this webhook for up to 24 hours.
     return {"status": "ok"}
+
+@app.get("/get_all_payment_orders")
+def api_get_all_payment_orders(request: Request, response: Response) -> dict[str, Any]:
+    payload = require_role(request, ["admin"], response=response)
+    return {"payment_orders": get_all_payment_orders()}

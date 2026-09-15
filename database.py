@@ -714,4 +714,19 @@ def mark_payment_order_paid(order_id: str, payment_id: str):
     finally:
         conn.close()
 
+def get_all_payment_orders() -> list[dict[str, Any]]:
+    conn = db.connect("NISM_Mock.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM payment_orders ORDER BY created_at DESC
+            """
+        )
+        rows = cur.fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
+
 
