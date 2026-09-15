@@ -46,6 +46,93 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
 });
 
 // ============================================================================
+// Payment / Subscription
+// ============================================================================
+
+async function startSubscription() {
+  const btn = document.getElementById("subscribe-btn");
+  btn.disabled = true;
+  btn.textContent = "Processing...";
+
+  try {
+    const res = await api("/create-order", { method: "POST" });
+    if (!res.ok) {
+      alert("Could not start payment. Please try again.");
+      btn.disabled = false;
+      btn.textContent = "Subscribe";
+      return;
+    }
+
+    const order = await res.json();
+
+    const options = {
+      key: order.key_id,
+      amount: order.amount,
+      currency: order.currency,
+      name: "NISM Mock Test",
+      description: "Subscription unlock",
+      order_id: order.order_id,
+      handler: async function (response) {
+        // response contains razorpay_payment_id, razorpay_order_id, razorpay_signature
+        await verifyPayment(response);
+      },
+      modal: {
+        // Runs if the user closes the popup without paying.
+        ondismiss: function () {
+          btn.disabled = false;
+          btn.textContent = "Subscribe";
+        },
+      },
+      prefill: {
+        name: document.getElementById("welcome-email").textContent,
+      },
+      theme: {
+        color: "#2563eb",
+      },
+    };
+
+    const rzp = new Razorpay(options);
+
+    // Runs if the payment itself fails (declined card, etc) — popup stays
+    // open on Razorpay's side but we still want to know.
+    rzp.on("payment.failed", function () {
+      alert("Payment failed. Please try again.");
+      btn.disabled = false;
+      btn.textContent = "Subscribe";
+    });
+
+    rzp.open();
+  } catch (e) {
+    alert("Something went wrong. Please try again.");
+    btn.disabled = false;
+    btn.textContent = "Subscribe";
+  }
+}
+
+async function verifyPayment(response) {
+  try {
+    const res = await api("/verify-payment", {
+      method: "POST",
+      body: JSON.stringify({
+        razorpay_order_id: response.razorpay_order_id,
+        razorpay_payment_id: response.razorpay_payment_id,
+        razorpay_signature: response.razorpay_signature,
+      }),
+    });
+
+    if (!res.ok) {
+      alert("Payment verification failed. If money was deducted, it will be refunded — please contact support.");
+      return;
+    }
+
+    // Success — reload dashboard data so the banner and test cards unlock.
+    await loadDashboard();
+  } catch (e) {
+    alert("Payment verification failed. If money was deducted, it will be refunded — please contact support.");
+  }
+}
+
+// ============================================================================
 // Dashboard data
 // ============================================================================
 
@@ -69,11 +156,7 @@ function renderStatusBanner(user) {
         <button id="subscribe-btn">Subscribe</button>
       </div>
     `;
-    // Placeholder — no payment flow exists yet, this just points at where
-    // one will eventually hook in.
-    document.getElementById("subscribe-btn").addEventListener("click", () => {
-      alert("Subscription flow coming soon!");
-    });
+    document.getElementById("subscribe-btn").addEventListener("click", startSubscription);
   }
 }
 
