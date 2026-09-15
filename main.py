@@ -65,8 +65,11 @@ from database import (
 
     clear_outdated_refresh_token,
 
-    get_admin_by_id
+    get_admin_by_id,
+
+    create_payment_order, get_payment_order, mark_payment_order_paid
 )
+from payment import create_order as rzp_create_order, verify_signature, verify_webhook_signature, RZP_API_KEY
 from rate_limiter import setup_rate_limiter, limiter
 from auth import router as auth_router, require_role
 from r2_storage import backup_db, restore_db, IS_PROD
@@ -211,6 +214,11 @@ class TestDetails(BaseModel):
     id : int
     test_no : int | None = None
     question_no_in_test : int | None = None
+
+class VerifyPayment(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
 
 # ===========================================================================================
 # Question operations
@@ -509,3 +517,68 @@ def api_update_is_paid_info(request: Request, response: Response, user_id: int, 
 def api_get_user_attempts(request: Request, response: Response, user_id: int) -> dict[str, Any]:
     payload = require_role(request, ["admin"], response=response)
     return {"attempted_tests": get_list_of_attempted_tests(user_id) or []}
+
+# ===========================================================================================
+# Payment operations
+# ===========================================================================================
+
+@app.post("/create-order")
+def api_create_order(request: Request, response: Response) -> dict[str, Any]:
+    payload = require_role(request, ["user"], response=response)
+
+    order = rzp_create_order(payload["user_id"])
+    create_payment_order(payload["user_id"], order["id"], order["amount"])
+
+    return {
+        "order_id": order["id"],
+        "amount": order["amount"],
+        "currency": order["currency"],
+        "key_id": RZP_API_KEY,
+    }
+
+@app.post("/verify-payment")
+def api_verify_payment(request: Request, response: Response, body: VerifyPayment) -> dict[str, str]:
+    payload = require_role(request, ["user"], response=response)
+
+    order = get_payment_order(body.razorpay_order_id)
+    if not order or order["user_id"] != payload["user_id"]:
+        raise HTTPException(status_code=400, detail="Invalid order")
+
+    # Idempotency: if this order was already marked paid (e.g. webhook beat us
+    # to it, or this route got called twice), don't re-verify or re-activate.
+    if order["status"] == "paid":
+        return {"status": "already_paid"}
+
+    if not verify_signature(body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature):
+        raise HTTPException(status_code=400, detail="Signature verification failed")
+
+    mark_payment_order_paid(body.razorpay_order_id, body.razorpay_payment_id)
+    update_user_is_paid(order["user_id"], True)
+
+    return {"status": "ok"}
+
+@app.post("/payment/webhook")
+async def api_payment_webhook(request: Request) -> dict[str, str]:
+    raw_body = await request.body()
+    signature = request.headers.get("X-Razorpay-Signature", "")
+
+    if not verify_webhook_signature(raw_body, signature):
+        raise HTTPException(status_code=400, detail="Invalid webhook signature")
+
+    event = await request.json()
+    event_type = event.get("event")
+
+    if event_type == "payment.captured":
+        payment_entity = event["payload"]["payment"]["entity"]
+        order_id = payment_entity["order_id"]
+        payment_id = payment_entity["id"]
+
+        order = get_payment_order(order_id)
+        # Idempotency: skip if we (or /verify-payment) already processed this order.
+        if order and order["status"] != "paid":
+            mark_payment_order_paid(order_id, payment_id)
+            update_user_is_paid(order["user_id"], True)
+
+    # Always return 200, even for events we don't act on — otherwise
+    # Razorpay will keep retrying this webhook for up to 24 hours.
+    return {"status": "ok"}

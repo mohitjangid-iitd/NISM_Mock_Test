@@ -7,3 +7,4 @@ bcrypt
 boto3
 slowapi
 jinja2
+razorpay

@@ -95,6 +95,21 @@ def make_db():
             """
         )
 
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS payment_orders(
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                order_id TEXT UNIQUE NOT NULL,
+                payment_id TEXT,
+                amount INTEGER NOT NULL,
+                status TEXT DEFAULT 'created',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES user(id)
+            )
+            """
+        )
+
         conn.commit()
         print("\u2705 Database created successfully")
     finally:
@@ -653,3 +668,50 @@ def verify_admin_credentials(username: str, password: str) -> dict[str, Any] | N
         return None
     finally:
         conn.close()
+
+# ===========================================================================================
+# Payment CRUD operations
+# ===========================================================================================
+
+def create_payment_order(user_id: int, order_id: str, amount: int):
+    conn = db.connect("NISM_Mock.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO payment_orders(user_id, order_id, amount, status)
+            VALUES(?, ?, ?, 'created')
+            """, (user_id, order_id, amount))
+        conn.commit()
+        db_state.mark_dirty()
+    finally:
+        conn.close()
+
+def get_payment_order(order_id: str) -> dict[str, Any] | None:
+    conn = db.connect("NISM_Mock.db")
+    conn.row_factory = db.Row
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT * FROM payment_orders WHERE order_id = ?
+            """, (order_id,))
+        row = cur.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+def mark_payment_order_paid(order_id: str, payment_id: str):
+    conn = db.connect("NISM_Mock.db")
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            UPDATE payment_orders SET status = 'paid', payment_id = ? WHERE order_id = ?
+            """, (payment_id, order_id))
+        conn.commit()
+        db_state.mark_dirty()
+    finally:
+        conn.close()
+
+
