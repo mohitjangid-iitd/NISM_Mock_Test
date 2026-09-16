@@ -3,6 +3,8 @@ main.py — Core API Entrypoint
 
 Home & General:
 GET     /                            — Hello World
+GET     /terms                       — Terms & Conditions page (HTML)
+GET     /privacy                     — Privacy Policy page (HTML)
 
 Question Operations (Admin only):
 GET     /get_question                — Get single question by ID
@@ -154,6 +156,14 @@ templates.env.globals["static_v"] = static_v
 @app.get("/")
 def read_root(request: Request):
     return templates.TemplateResponse(request=request, name="index.html")
+
+@app.get("/terms")
+def terms_page(request: Request):
+    return templates.TemplateResponse(request=request, name="terms.html")
+
+@app.get("/privacy")
+def privacy_page(request: Request):
+    return templates.TemplateResponse(request=request, name="privacy.html")
 
 # ===========================================================================================
 # UTILITY ROUTES
