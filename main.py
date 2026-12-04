@@ -48,6 +48,7 @@ import threading
 import asyncio
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse, FileResponse
+from fastapi.concurrency import run_in_threadpool
 from contextlib import asynccontextmanager
 from typing import Any
 from pydantic import BaseModel, Field
@@ -546,6 +547,23 @@ def api_create_order(request: Request, response: Response) -> dict[str, Any]:
         "key_id": RZP_API_KEY,
     }
 
+def mark_order_paid_and_activate(order_id: str, payment_id: str) -> bool:
+    """True agar is call ne order paid kiya, False agar pehle se paid tha."""
+    with get_conn() as conn:                     # ek transaction: dono ya koi nahi
+        cur = conn.execute(
+            "UPDATE payment_orders SET status='paid', payment_id=? "
+            "WHERE razorpay_order_id=? AND status!='paid'",
+            (payment_id, order_id),
+        )
+        if cur.rowcount == 0:
+            return False
+        conn.execute(
+            "UPDATE users SET is_paid=1 WHERE id="
+            "(SELECT user_id FROM payment_orders WHERE razorpay_order_id=?)",
+            (order_id,),
+        )
+        return True
+
 @app.post("/verify-payment")
 def api_verify_payment(request: Request, response: Response, body: VerifyPayment) -> dict[str, str]:
     payload = require_role(request, ["user"], response=response)
@@ -562,9 +580,8 @@ def api_verify_payment(request: Request, response: Response, body: VerifyPayment
     if not verify_signature(body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature):
         raise HTTPException(status_code=400, detail="Signature verification failed")
 
-    mark_payment_order_paid(body.razorpay_order_id, body.razorpay_payment_id)
-    update_user_is_paid(order["user_id"], True)
-
+    mark_order_paid_and_activate(body.razorpay_order_id, body.razorpay_payment_id)
+    
     return {"status": "ok"}
 
 @app.post("/payment/webhook")
@@ -583,14 +600,8 @@ async def api_payment_webhook(request: Request) -> dict[str, str]:
         order_id = payment_entity["order_id"]
         payment_id = payment_entity["id"]
 
-        order = get_payment_order(order_id)
-        # Idempotency: skip if we (or /verify-payment) already processed this order.
-        if order and order["status"] != "paid":
-            mark_payment_order_paid(order_id, payment_id)
-            update_user_is_paid(order["user_id"], True)
+        await run_in_threadpool(mark_order_paid_and_activate, order_id, payment_id)
 
-    # Always return 200, even for events we don't act on — otherwise
-    # Razorpay will keep retrying this webhook for up to 24 hours.
     return {"status": "ok"}
 
 @app.get("/get_all_payment_orders")
